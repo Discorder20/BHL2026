@@ -43,6 +43,19 @@
   const agentToolsTrace = document.getElementById('agentToolsTrace');
   const notesContent = document.getElementById('notesContent');
 
+  // Link queue & offline snapshots DOM elements
+  const waitSecondsSelect = document.getElementById('waitSecondsSelect');
+  const btnOpenSnapshotsFolder = document.getElementById('btnOpenSnapshotsFolder');
+  const triggerStatusBar = document.getElementById('triggerStatusBar');
+  const triggerStatusText = document.getElementById('triggerStatusText');
+  const linkAddForm = document.getElementById('linkAddForm');
+  const linkInput = document.getElementById('linkInput');
+  const linkError = document.getElementById('linkError');
+  const linkQueueList = document.getElementById('linkQueueList');
+  const savedSnapshotsTitle = document.getElementById('savedSnapshotsTitle');
+  const btnCaptureNow = document.getElementById('btnCaptureNow');
+  const savedSnapshotsList = document.getElementById('savedSnapshotsList');
+
   // App state
   let appState = 'idle'; // 'idle' | 'recording' | 'transcribing' | 'analyzing'
   let soundEffectsEnabled = true;
@@ -66,6 +79,17 @@
 
   const sessionHistory = [];
   let activeHistoryIndex = -1;
+
+  // Wi-Fi return trigger & link queue state
+  // wifiTriggerPhase: 'init' | 'waiting_drop' | 'armed' | 'stabilizing' | 'reconnected_idle' | 'done_wait_drop'
+  let prevWifiConnected = null;
+  let hasEverLostWifi = false;
+  let wifiTriggerPhase = 'init';
+  let wifiReconnectTimer = null;
+  let wifiCheckInFlight = false;
+  let isCapturingSnapshots = false;
+  let linkQueue = [];
+  let savedSnapshots = [];
 
   // =========================================================
   // RETRO SYNTHESIZED MECHANICAL SWITCH CLICKS & ALERT TONE
@@ -689,12 +713,318 @@
   btnClose.addEventListener('click', () => window.radioAPI.closeWindow());
 
   // =========================================================
-  // WI-FI STATUS INDICATOR BUTTON
+  // WI-FI STATUS INDICATOR & FIRST-RETURN SNAPSHOT TRIGGER
   // =========================================================
+  function updateTriggerStatusUI() {
+    triggerStatusBar.classList.remove('armed', 'running', 'done');
+    const pendingCount = linkQueue.filter(
+      (item) => item.status === 'pending' || item.status === 'error'
+    ).length;
+
+    if (isCapturingSnapshots) {
+      triggerStatusBar.classList.add('running');
+      triggerStatusText.textContent = 'Wi-Fi wróciło — agent pobiera snapshoty (HTML+CSS+JS)...';
+      return;
+    }
+
+    if (wifiTriggerPhase === 'stabilizing') {
+      triggerStatusBar.classList.add('running');
+      triggerStatusText.textContent =
+        pendingCount > 0
+          ? `Wi-Fi wraca — stabilizacja połączenia (3s), zaraz pobierze ${pendingCount} str.`
+          : 'Wi-Fi wraca — stabilizacja połączenia...';
+      return;
+    }
+
+    if (wifiTriggerPhase === 'armed') {
+      triggerStatusBar.classList.add('armed');
+      triggerStatusText.textContent =
+        pendingCount > 0
+          ? `UZBROJONY (brak Wi-Fi) · pobierze ${pendingCount} str. po powrocie`
+          : 'UZBROJONY (brak Wi-Fi) · dodaj linki do pobrania po powrocie';
+      return;
+    }
+
+    if (wifiTriggerPhase === 'done_wait_drop') {
+      triggerStatusBar.classList.add('done');
+      triggerStatusText.textContent =
+        pendingCount > 0
+          ? `Zapisano po powrocie · nowe (${pendingCount}) pobiorą się po kolejnym zaniku Wi-Fi`
+          : 'Zapisano offline po powrocie Wi-Fi · gotowy na kolejny cykl';
+      return;
+    }
+
+    if (wifiTriggerPhase === 'reconnected_idle') {
+      triggerStatusBar.classList.add('done');
+      triggerStatusText.textContent =
+        pendingCount > 0
+          ? `Wi-Fi połączone · wyłącz i włącz Wi-Fi, by pobrać ${pendingCount} str. (lub Pobierz teraz)`
+          : 'Wi-Fi wróciło · brak oczekujących linków w kolejce';
+      return;
+    }
+
+    if (wifiTriggerPhase === 'waiting_drop') {
+      triggerStatusText.textContent = hasEverLostWifi
+        ? 'Wi-Fi połączone · uzbroi się po kolejnym zaniku Wi-Fi'
+        : 'Wi-Fi aktywne od startu · uzbroi się po zaniku i powrocie Wi-Fi';
+      return;
+    }
+
+    triggerStatusText.textContent = 'Sprawdzanie stanu Wi-Fi...';
+  }
+
+  function showLinkError(msg) {
+    if (!msg) {
+      linkError.textContent = '';
+      linkError.classList.add('hidden');
+      return;
+    }
+    linkError.textContent = msg;
+    linkError.classList.remove('hidden');
+  }
+
+  function renderLinkQueue() {
+    linkQueueList.innerHTML = '';
+    const pendingCount = linkQueue.filter(
+      (item) => item.status === 'pending' || item.status === 'error'
+    ).length;
+    btnCaptureNow.disabled = isCapturingSnapshots || pendingCount === 0;
+
+    if (!linkQueue.length) {
+      const empty = document.createElement('div');
+      empty.className = 'queue-empty';
+      empty.textContent =
+        'Dodaj adresy URL — gdy Wi-Fi zniknie i wróci, agent zapisze strony (HTML+CSS) offline.';
+      linkQueueList.appendChild(empty);
+      updateTriggerStatusUI();
+      return;
+    }
+
+    linkQueue.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'queue-item';
+
+      const main = document.createElement('div');
+      main.className = 'queue-item-main';
+
+      const urlEl = document.createElement('div');
+      urlEl.className = 'queue-item-url';
+      urlEl.textContent = item.url;
+      urlEl.title = item.url;
+
+      const statusEl = document.createElement('div');
+      statusEl.className = `queue-item-status status-${item.status || 'pending'}`;
+      if (item.status === 'capturing') {
+        statusEl.textContent = `Ładowanie ${waitSecondsSelect.value}s i zapis HTML+CSS+JS...`;
+      } else if (item.status === 'done') {
+        statusEl.textContent = `Zapisano offline${item.capturedAt ? ` · ${item.capturedAt}` : ''}`;
+      } else if (item.status === 'error') {
+        statusEl.textContent = `Błąd: ${item.error || 'nie udało się zapisać'}`;
+        statusEl.title = item.error || '';
+      } else {
+        statusEl.textContent = 'Oczekuje na powrót Wi-Fi';
+      }
+
+      main.appendChild(urlEl);
+      main.appendChild(statusEl);
+
+      const actions = document.createElement('div');
+      actions.className = 'queue-item-actions';
+
+      if (item.status === 'done' && item.snapshotPath) {
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'queue-icon-btn';
+        openBtn.textContent = 'Otwórz';
+        openBtn.title = 'Otwórz zapisany snapshot offline';
+        openBtn.addEventListener('click', () => {
+          window.radioAPI.openSnapshotFile(item.snapshotPath);
+        });
+        actions.appendChild(openBtn);
+      }
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'queue-icon-btn queue-remove-btn';
+      removeBtn.textContent = '×';
+      removeBtn.title = 'Usuń link z kolejki';
+      removeBtn.disabled = isCapturingSnapshots && item.status === 'capturing';
+      removeBtn.addEventListener('click', async () => {
+        playMechanicalClick('press');
+        const res = await window.radioAPI.removeLink(item.id);
+        if (res && res.ok) {
+          linkQueue = res.queue || [];
+          renderLinkQueue();
+        }
+      });
+      actions.appendChild(removeBtn);
+
+      row.appendChild(main);
+      row.appendChild(actions);
+      linkQueueList.appendChild(row);
+    });
+
+    updateTriggerStatusUI();
+  }
+
+  function renderSavedSnapshots() {
+    savedSnapshotsTitle.textContent = `ZAPISANE OFFLINE (${savedSnapshots.length})`;
+    savedSnapshotsList.innerHTML = '';
+
+    if (!savedSnapshots.length) {
+      const empty = document.createElement('div');
+      empty.className = 'queue-empty';
+      empty.textContent = 'Brak zapisanych stron offline w folderze snapshots/.';
+      savedSnapshotsList.appendChild(empty);
+      return;
+    }
+
+    savedSnapshots.forEach((snap) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'snapshot-row';
+      btn.title = `Otwórz offline: ${snap.htmlPath}`;
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'snapshot-row-title';
+      titleEl.textContent = snap.title || snap.url;
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'snapshot-row-meta';
+      const jsTxt = typeof snap.jsCount === 'number' ? ` · ${snap.jsCount} JS` : '';
+      const assetsTxt = typeof snap.assetCount === 'number' ? ` · ${snap.assetCount} zas.` : '';
+      metaEl.textContent = `${snap.capturedAt || ''} · ${snap.waitSeconds || 12}s${jsTxt}${assetsTxt}`;
+
+      btn.appendChild(titleEl);
+      btn.appendChild(metaEl);
+      btn.addEventListener('click', async () => {
+        const res = await window.radioAPI.openSnapshotFile(snap.htmlPath);
+        if (res && !res.ok && res.error) {
+          showLinkError(res.error);
+        }
+      });
+
+      savedSnapshotsList.appendChild(btn);
+    });
+  }
+
+  async function loadLinksState() {
+    try {
+      const res = await window.radioAPI.getLinksState();
+      if (res && res.ok) {
+        linkQueue = res.queue || [];
+        savedSnapshots = res.snapshots || [];
+        renderLinkQueue();
+        renderSavedSnapshots();
+      }
+    } catch {
+      // Ignore initial load error
+    }
+  }
+
+  async function triggerSnapshotCapture(reason = 'manual') {
+    if (isCapturingSnapshots) return;
+    const pendingItems = linkQueue.filter(
+      (item) => item.status === 'pending' || item.status === 'error'
+    );
+    if (!pendingItems.length) {
+      wifiTriggerPhase = prevWifiConnected === false ? 'armed' : 'waiting_drop';
+      updateTriggerStatusUI();
+      return;
+    }
+
+    isCapturingSnapshots = true;
+    showLinkError('');
+
+    const waitSeconds = Number(waitSecondsSelect.value) || 12;
+    renderLinkQueue();
+    setSecurityState('analyzing', 'SNAPSHOTY...');
+    agentVerdictText.textContent =
+      reason === 'wifi-return'
+        ? `Wi-Fi wróciło! Agent (gemma4:e2b) pobiera ${pendingItems.length} snapshotów offline (HTML+CSS+JS, ${waitSeconds}s/strona)...`
+        : `Agent (gemma4:e2b) pobiera ${pendingItems.length} snapshotów offline (HTML+CSS+JS, ${waitSeconds}s/strona)...`;
+    agentToolsTrace.innerHTML = '';
+    agentToolsTrace.classList.add('hidden');
+    if (appState === 'idle') {
+      statusText.textContent = `Agent pobiera snapshoty offline (${pendingItems.length} linków)...`;
+    }
+
+    try {
+      const res = await window.radioAPI.captureLinkQueue({ waitSeconds, reason });
+      if (res && Array.isArray(res.queue)) linkQueue = res.queue;
+      if (res && Array.isArray(res.snapshots)) savedSnapshots = res.snapshots;
+
+      if (res && res.ok) {
+        const capturedCount = (res.captured || []).length;
+        const failedCount = (res.failed || []).length;
+        setSecurityState(
+          failedCount > 0 && capturedCount === 0 ? 'error' : 'safe',
+          `ZAPISANO: ${capturedCount}`
+        );
+        agentVerdictText.textContent =
+          res.verdict || `Zapisano ${capturedCount} snapshotów offline w folderze snapshots/.`;
+
+        const calls = Array.isArray(res.toolCalls) ? res.toolCalls : [];
+        agentToolsTrace.innerHTML = '';
+        if (calls.length > 0) {
+          calls.forEach((tc) => {
+            const chip = document.createElement('div');
+            chip.className = 'tool-chip';
+            const nameEl = document.createElement('div');
+            nameEl.className = 'tool-chip-name';
+            nameEl.textContent = `⚙ Narzędzie: ${tc.name}`;
+            const resEl = document.createElement('div');
+            resEl.textContent = tc.result || '';
+            chip.appendChild(nameEl);
+            chip.appendChild(resEl);
+            agentToolsTrace.appendChild(chip);
+          });
+          agentToolsTrace.classList.remove('hidden');
+        }
+
+        if (appState === 'idle') {
+          statusText.textContent = `Zapisano ${capturedCount} snapshotów offline w folderze snapshots/`;
+        }
+        playMechanicalClick('done');
+      } else {
+        setSecurityState('error', 'BŁĄD SNAPSHOTU');
+        agentVerdictText.textContent =
+          (res && res.error) || 'Nie udało się pobrać snapshotów przez agenta.';
+      }
+    } catch (err) {
+      setSecurityState('error', 'BŁĄD SNAPSHOTU');
+      agentVerdictText.textContent = err.message || String(err);
+    } finally {
+      isCapturingSnapshots = false;
+      // Cleanly set next phase based on CURRENT live Wi-Fi state
+      if (prevWifiConnected === false) {
+        wifiTriggerPhase = 'armed';
+      } else if (reason === 'wifi-return') {
+        wifiTriggerPhase = 'done_wait_drop';
+      } else {
+        wifiTriggerPhase = hasEverLostWifi ? 'reconnected_idle' : 'waiting_drop';
+      }
+      renderLinkQueue();
+      renderSavedSnapshots();
+    }
+  }
+
+  function clearReconnectTimer() {
+    if (wifiReconnectTimer) {
+      clearTimeout(wifiReconnectTimer);
+      wifiReconnectTimer = null;
+    }
+  }
+
   async function updateWifiIndicator() {
+    if (wifiCheckInFlight) return;
+    wifiCheckInFlight = true;
     try {
       const status = await window.radioAPI.checkWifi();
       const isConnected = Boolean(status && status.connected);
+      const wasConnected = prevWifiConnected;
+      prevWifiConnected = isConnected;
+
       btnWifi.classList.remove('wifi-checking', 'wifi-on', 'wifi-off');
       if (isConnected) {
         btnWifi.classList.add('wifi-on');
@@ -711,11 +1041,69 @@
         wifiLabel.textContent = 'WI-FI';
         btnWifi.title = 'Brak połączenia Wi-Fi w laptopie — kliknij, aby sprawdzić ponownie';
       }
+
+      // Clean state machine supporting unlimited OFF -> ON cycles safely:
+      // 1) Initial reading on startup: never auto-trigger if Wi-Fi was already ON from the start
+      if (wasConnected === null) {
+        if (!isConnected) {
+          hasEverLostWifi = true;
+          wifiTriggerPhase = 'armed';
+        } else {
+          wifiTriggerPhase = 'waiting_drop';
+        }
+      } else if (!isConnected) {
+        // 2) Wi-Fi is OFF (or just dropped) -> cancel pending stabilize timer & re-arm!
+        hasEverLostWifi = true;
+        clearReconnectTimer();
+        wifiTriggerPhase = 'armed';
+      } else if (wasConnected === false && isConnected === true && wifiTriggerPhase === 'armed') {
+        // 3) Genuine OFF -> ON transition! Wait 3s for DHCP/DNS to stabilize before launching agent
+        const hasPending = linkQueue.some(
+          (item) => item.status === 'pending' || item.status === 'error'
+        );
+        if (hasPending && !isCapturingSnapshots) {
+          clearReconnectTimer();
+          wifiTriggerPhase = 'stabilizing';
+          wifiReconnectTimer = setTimeout(async () => {
+            wifiReconnectTimer = null;
+            try {
+              const confirm = await window.radioAPI.checkWifi();
+              if (!confirm || !confirm.connected) {
+                prevWifiConnected = false;
+                hasEverLostWifi = true;
+                wifiTriggerPhase = 'armed';
+                updateTriggerStatusUI();
+                return;
+              }
+            } catch {
+              prevWifiConnected = false;
+              hasEverLostWifi = true;
+              wifiTriggerPhase = 'armed';
+              updateTriggerStatusUI();
+              return;
+            }
+            if (!isCapturingSnapshots) {
+              triggerSnapshotCapture('wifi-return');
+            }
+          }, 3000);
+        } else {
+          wifiTriggerPhase = 'reconnected_idle';
+        }
+      }
+
+      updateTriggerStatusUI();
     } catch {
+      clearReconnectTimer();
+      prevWifiConnected = false;
+      hasEverLostWifi = true;
+      wifiTriggerPhase = 'armed';
       btnWifi.classList.remove('wifi-checking', 'wifi-on');
       btnWifi.classList.add('wifi-off');
       wifiLabel.textContent = 'WI-FI';
       btnWifi.title = 'Nie udało się odczytać stanu Wi-Fi — kliknij, aby sprawdzić ponownie';
+      updateTriggerStatusUI();
+    } finally {
+      wifiCheckInFlight = false;
     }
   }
 
@@ -724,8 +1112,55 @@
     updateWifiIndicator();
   });
 
-  window.addEventListener('online', updateWifiIndicator);
-  window.addEventListener('offline', updateWifiIndicator);
+  window.addEventListener('online', () => {
+    updateWifiIndicator();
+    setTimeout(updateWifiIndicator, 500);
+  });
+  window.addEventListener('offline', () => {
+    updateWifiIndicator();
+    setTimeout(updateWifiIndicator, 500);
+  });
+
+  linkAddForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    showLinkError('');
+    const raw = linkInput.value.trim();
+    if (!raw) return;
+
+    playMechanicalClick('press');
+    const res = await window.radioAPI.addLink(raw);
+    if (res && res.ok) {
+      linkInput.value = '';
+      linkQueue = res.queue || [];
+      renderLinkQueue();
+    } else {
+      showLinkError((res && res.error) || 'Nieprawidłowy adres URL.');
+    }
+  });
+
+  btnOpenSnapshotsFolder.addEventListener('click', async () => {
+    const res = await window.radioAPI.openSnapshotsFolder();
+    if (res && !res.ok && res.error) {
+      showLinkError(res.error);
+    }
+  });
+
+  btnCaptureNow.addEventListener('click', () => {
+    playMechanicalClick('press');
+    triggerSnapshotCapture('manual');
+  });
+
+  window.radioAPI.onSnapshotsProgress((update) => {
+    if (!update) return;
+    if (Array.isArray(update.queue)) {
+      linkQueue = update.queue;
+      renderLinkQueue();
+    }
+    if (Array.isArray(update.snapshots)) {
+      savedSnapshots = update.snapshots;
+      renderSavedSnapshots();
+    }
+  });
 
   btnStart.addEventListener('click', startRecording);
   btnStop.addEventListener('click', stopRecording);
@@ -812,7 +1247,7 @@
   });
 
   window.radioAPI.onAgentStatus((message) => {
-    if (appState === 'analyzing' && message) {
+    if ((appState === 'analyzing' || isCapturingSnapshots) && message) {
       statusText.textContent = message;
     }
   });
@@ -824,8 +1259,9 @@
     setMeterLevel(0);
     refreshMicrophones();
     refreshNotes(false);
+    await loadLinksState();
     updateWifiIndicator();
-    setInterval(updateWifiIndicator, 3000);
+    setInterval(updateWifiIndicator, 1500);
 
     // 1. Check main.py / Google STT environment
     try {

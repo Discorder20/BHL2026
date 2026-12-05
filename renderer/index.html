@@ -294,6 +294,60 @@
             <pre class="notes-content" id="notesContent">Brak zapisanych zdarzeń bezpieczeństwa w notatki.txt.</pre>
           </div>
         </div>
+
+        <!-- Right: Link Queue & Offline HTML+CSS Snapshots (triggered on first Wi-Fi return) -->
+        <div class="links-bay" id="linksBay">
+          <div class="transcript-header">
+            <div class="transcript-title">
+              <span class="tape-icon">⛓</span>
+              <span>KOLEJKA LINKÓW</span>
+            </div>
+            <div class="transcript-actions">
+              <select id="waitSecondsSelect" class="mini-select" title="Czas ładowania strony przed zapisem snapshotu">
+                <option value="10">10s</option>
+                <option value="12" selected>12s</option>
+                <option value="15">15s</option>
+              </select>
+              <button class="mini-switch" id="btnOpenSnapshotsFolder" type="button" title="Otwórz folder snapshots/">
+                Folder
+              </button>
+            </div>
+          </div>
+
+          <div class="trigger-status-bar" id="triggerStatusBar">
+            <span class="trigger-dot" id="triggerDot"></span>
+            <span class="trigger-text" id="triggerStatusText">Sprawdzanie stanu Wi-Fi...</span>
+          </div>
+
+          <form class="link-add-form" id="linkAddForm">
+            <input
+              type="text"
+              id="linkInput"
+              class="link-input"
+              placeholder="https://strona.pl..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button class="mini-switch link-add-btn" id="btnAddLink" type="submit">+ Dodaj</button>
+          </form>
+          <div class="link-error hidden" id="linkError"></div>
+
+          <div class="queue-list" id="linkQueueList">
+            <div class="queue-empty">Dodaj adresy URL — agent pobierze snapshoty HTML+CSS po powrocie Wi-Fi.</div>
+          </div>
+
+          <div class="snapshots-subpanel">
+            <div class="notes-subheader">
+              <span id="savedSnapshotsTitle">ZAPISANE OFFLINE (0)</span>
+              <button class="notes-refresh-btn" id="btnCaptureNow" type="button" title="Ręcznie pobierz oczekujące linki (normalnie startuje automatycznie po powrocie Wi-Fi)">
+                ▶ Pobierz teraz
+              </button>
+            </div>
+            <div class="saved-snapshots-list" id="savedSnapshotsList">
+              <div class="queue-empty">Brak zapisanych stron offline.</div>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
 

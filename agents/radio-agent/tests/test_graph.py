@@ -1,6 +1,7 @@
 import asyncio
 
 from radio_agent.config import Settings
+from radio_agent.events import Event
 from radio_agent.graph import (
     Deps,
     Digest,
@@ -195,3 +196,273 @@ def test_lazy_factory_has_no_io_at_build(monkeypatch, tmp_path):
 
     assert graph is not None
     assert calls == ["to_thread"]
+
+
+def test_audio_source_file_signals_eof_without_restarting_ffmpeg():
+    """Regresja: po ostatniej krótkiej porcji pliku następny read() ma zwrócić None, nie restartować ffmpeg."""
+    from radio_agent.io import AudioSource
+
+    async def run():
+        src = AudioSource("nagranie.mp3", chunk_seconds=1)  # 1 s = 32000 B
+        starts = []
+
+        async def fake_start():
+            starts.append(1)
+            reader = asyncio.StreamReader()
+            reader.feed_data(
+                b"\x01" * 32000 + b"\x02" * 500
+            )  # pełna porcja + krótka końcówka
+            reader.feed_eof()
+            src._proc = type("P", (), {"stdout": reader, "returncode": 0})()
+
+        src._start = fake_start
+        return [await src.read() for _ in range(4)], starts
+
+    chunks, starts = asyncio.run(run())
+    assert [len(c) if c else None for c in chunks] == [32000, 500, None, None]
+    assert starts == [1]  # ffmpeg uruchomiony dokładnie raz
+
+
+def test_graph_extracts_dedups_events_and_writes_audit(tmp_path):
+    """Dwa okna z tym samym pożarem -> jedno zdarzenie z licznikiem 2; każdy węzeł zostawia ślad w audycie."""
+    calls = []
+
+    async def analyzer(transcript, previous):
+        calls.append(transcript)
+        return Digest(
+            summary="s",
+            notes=[],
+            events=[
+                Event(
+                    event_type="pożar",
+                    location="Marszałkowska 10",
+                    casualties=1,
+                    urgency=4,
+                    description="Pożar w budynku",
+                    evidence="fragment 1",
+                ),
+                Event(
+                    event_type="pożar",
+                    location="Marszałkowska 10",
+                    urgency=2,
+                    description="Dym",
+                    evidence="wymyślony cytat którego nie ma",
+                ),
+            ],
+        )
+
+    spoken = []
+
+    async def speaker(text):
+        spoken.append(text)
+
+    base = Settings.from_env()
+    s = Settings(
+        **{
+            **base.__dict__,
+            "summary_interval_s": 0,
+            "speak": True,
+            "db_path": tmp_path / "ev.db",
+        }
+    )
+    store = Store(s.db_path)
+    g = build_radio_graph(
+        Deps(
+            s,
+            store,
+            FakeSource(2),
+            FakeSTT(),
+            analyzer,
+            speaker,
+            model_name="test-model",
+        )
+    )
+    asyncio.run(g.ainvoke({}))
+
+    [e] = store.recent_events()
+    assert (
+        e["count"] == 4 and e["urgency"] == 4 and e["casualties"] == 1
+    )  # 2 okna x 2 zgłoszenia
+    assert e["verified"] == 1  # pierwszy cytat jest w transkrypcji
+    assert len(spoken) == 2  # pilność 4 >= próg 3 -> czyta mimo braku notatek
+
+    nodes = {r["node"] for r in store.recent_audit(500)}
+    assert {
+        "capture",
+        "transcribe",
+        "summarize",
+        "save_notes",
+        "save_events",
+        "speak",
+    } <= nodes
+    assert store.verify_audit()[0]
+    summ = [r for r in store.recent_audit(500) if r["node"] == "summarize"][0]
+    assert (
+        summ["model"] == "test-model"
+        and "zdarzeń: 2 (z potwierdzonym cytatem: 1)" in summ["decision"]
+    )
+
+
+def test_audit_failure_does_not_stop_loop(tmp_path):
+    async def analyzer(transcript, previous):
+        return Digest(summary="s", notes=[])
+
+    base = Settings.from_env()
+    s = Settings(
+        **{**base.__dict__, "summary_interval_s": 0, "db_path": tmp_path / "x.db"}
+    )
+    store = Store(s.db_path)
+
+    def broken(*a, **k):
+        raise RuntimeError("dysk pełny")
+
+    store.add_audit = broken
+    g = build_radio_graph(
+        Deps(s, store, FakeSource(2), FakeSTT(), analyzer, lambda t: asyncio.sleep(0))
+    )
+    asyncio.run(g.ainvoke({}))
+    assert len(store.tail(10)) == 2  # pętla przeszła mimo awarii audytu
+
+
+def _approval_setup(tmp_path, approver, sources=1):
+    async def analyzer(transcript, previous):
+        analyzer.seen.append(transcript)
+        return Digest(
+            summary="s",
+            notes=[
+                Note(
+                    title="Ewakuacja",
+                    detail="Szkoła",
+                    importance=5,
+                    segment_ids=[1, 777],
+                )
+            ],
+            events=[
+                Event(
+                    event_type="pożar",
+                    location="Marszałkowska 10",
+                    urgency=5,
+                    description="Pożar",
+                    evidence="fragment 1",
+                    segment_ids=[1, 42],
+                ),
+                Event(
+                    event_type="wypadek",
+                    location="Puławska 5",
+                    urgency=2,
+                    description="Stłuczka",
+                    evidence="fragment 1",
+                ),
+            ],
+        )
+
+    analyzer.seen = []
+    base = Settings.from_env()
+    s = Settings(**{**base.__dict__, "summary_interval_s": 0, "speak": False, "db_path": tmp_path / "ap.db",
+                    "approval": True, "approval_min": 5})  # fmt: skip
+    store = Store(s.db_path)
+    deps = Deps(
+        s,
+        store,
+        FakeSource(sources),
+        FakeSTT(),
+        analyzer,
+        lambda t: asyncio.sleep(0),
+        approver=approver,
+    )
+    return build_radio_graph(deps), store, analyzer
+
+
+def test_segment_ids_are_cited_in_transcript_validated_and_derived(tmp_path):
+    g, store, analyzer = _approval_setup(tmp_path, None)
+    asyncio.run(g.ainvoke({}))
+    assert "[#1 " in analyzer.seen[0]  # model widzi numery segmentów
+    [note] = store.recent_notes()
+    assert note["segment_ids"] == [1]  # 777 nie istnieje w oknie -> odrzucone
+    ev_by_type = {e["event_type"]: e for e in store.recent_events()}
+    assert ev_by_type["pożar"]["segment_ids"] == [1]  # 42 odrzucone
+    assert ev_by_type["wypadek"]["segment_ids"] == [
+        1
+    ]  # model nie podał -> wyliczone z cytatu
+
+
+def test_approval_runs_in_background_and_marks_only_critical_new_items(tmp_path):
+    asked = []
+
+    async def approver(title, detail):
+        asked.append((title, detail))
+        return "approved"
+
+    g, store, _ = _approval_setup(tmp_path, approver)
+
+    async def run():
+        await g.ainvoke({})
+        await asyncio.sleep(0.1)  # zadanie w tle kończy się po powrocie grafu
+
+    asyncio.run(run())
+    assert (
+        len(asked) == 1 and "Zdarzenie #1" in asked[0][1] and "Nota #1" in asked[0][1]
+    )
+    assert "Stłuczka" not in asked[0][1]  # pilność 2 < próg
+    assert store.recent_notes()[0]["approval"] == "approved"
+    by_type = {e["event_type"]: e for e in store.recent_events()}
+    assert (
+        by_type["pożar"]["approval"] == "approved"
+        and by_type["wypadek"]["approval"] == ""
+    )
+    row = [r for r in store.recent_audit(500) if r["node"] == "approval"][0]
+    assert "approved" in row["decision"] and store.verify_audit()[0]
+
+
+def test_rejected_approval_keeps_data(tmp_path):
+    async def approver(title, detail):
+        return "rejected"
+
+    g, store, _ = _approval_setup(tmp_path, approver)
+
+    async def run():
+        await g.ainvoke({})
+        await asyncio.sleep(0.1)
+
+    asyncio.run(run())
+    assert store.recent_notes()[0]["approval"] == "rejected"
+    assert len(store.recent_events()) == 2  # odrzucenie nie kasuje danych
+
+
+def test_waiting_for_operator_never_blocks_listening_loop(tmp_path):
+    never = asyncio.Event()
+
+    async def approver(title, detail):
+        await never.wait()  # operator śpi
+        return "approved"
+
+    g, store, analyzer = _approval_setup(tmp_path, approver, sources=3)
+
+    async def run():
+        return await asyncio.wait_for(g.ainvoke({}), timeout=5)
+
+    asyncio.run(run())
+    assert len(analyzer.seen) == 3  # trzy okna przeszły mimo niezatwierdzonej prośby
+    assert store.recent_notes()[0]["approval"] == ""  # brak decyzji, ale dane zapisane
+    assert len(store.recent_notes()) == 3
+
+
+def test_approver_error_is_recorded_and_does_not_stop_loop(tmp_path):
+    async def approver(title, detail):
+        raise RuntimeError("klient nie obsługuje zgód")
+
+    g, store, _ = _approval_setup(tmp_path, approver)
+
+    async def run():
+        await g.ainvoke({})
+        await asyncio.sleep(0.1)
+
+    asyncio.run(run())
+    assert store.recent_notes()[0]["approval"] == "error"
+
+
+def test_no_approver_means_no_requests_and_empty_status(tmp_path):
+    g, store, _ = _approval_setup(tmp_path, None)
+    asyncio.run(g.ainvoke({}))
+    assert store.recent_notes()[0]["approval"] == ""
+    assert not [r for r in store.recent_audit(500) if r["node"] == "approve"]

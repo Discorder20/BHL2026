@@ -21,7 +21,7 @@ anthropic = ["langchain-anthropic"]
 openai = ["langchain-openai"]
 search = ["tavily-python"]
 mcp = ["langchain-mcp-adapters"]
-radio = ["edge-tts", "openai"]
+radio = ["edge-tts", "openai", "agent-client-protocol>=1.1,<2"]
 radio-local = ["faster-whisper", "numpy"]
 interpreter = ["langchain-quickjs"]
 

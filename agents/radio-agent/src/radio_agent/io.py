@@ -2,6 +2,7 @@
 Ciężkie zależności importowane leniwie, żeby graf dało się zbudować i testować bez nich."""
 
 import asyncio
+import sys
 import tempfile
 
 SAMPLE_RATE = 16000
@@ -14,7 +15,7 @@ class AudioSource:
         self.url = url
         self.chunk_bytes = chunk_seconds * SAMPLE_RATE * 2
         self._proc: asyncio.subprocess.Process | None = None
-        self._eof = False
+        self._eof = False  # plik: po ostatniej porcji kolejne read() zwraca None, bez restartu ffmpeg
         self._is_file = not url.startswith(("http://", "https://", "rtmp", "icecast"))
 
     async def _start(self) -> None:
@@ -35,9 +36,16 @@ class AudioSource:
             *cmd, stdout=asyncio.subprocess.PIPE
         )
 
+    async def close(self) -> None:
+        """Zatrzymuje ffmpeg (przy /stop w ACP albo zamknięciu grafu)."""
+        proc, self._proc = self._proc, None
+        if proc and proc.returncode is None:
+            proc.terminate()
+            await proc.wait()
+
     async def read(self) -> bytes | None:
         """Bajty PCM albo None na końcu źródła (tylko plik; strumień łączy się ponownie)."""
-        if self._is_file and self._eof:
+        if self._eof:
             return None
         if self._proc is None:
             await self._start()
@@ -112,16 +120,72 @@ class Transcriber:
         return " ".join(s.text.strip() for s in segments).strip()
 
 
+def _log(msg: str) -> None:
+    print(msg, file=sys.stderr, flush=True)  # stdout jest kanałem protokołu ACP
+
+
+async def _run_quiet(*cmd: str, stdin: bytes | None = None) -> None:
+    """Uruchamia proces bez zapisu na stdout (ACP) i czeka na koniec."""
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        stdin=asyncio.subprocess.PIPE
+        if stdin is not None
+        else asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    await proc.communicate(stdin)
+
+
 async def speak_edge_tts(text: str, voice: str) -> None:
-    """Czyta tekst na głos (edge-tts + ffplay). Błędy TTS nie mogą zatrzymać nasłuchu."""
+    """Online: edge-tts + ffplay. Błędy TTS nie mogą zatrzymać nasłuchu."""
     try:
         import edge_tts
 
         with tempfile.NamedTemporaryFile(suffix=".mp3") as f:
             await edge_tts.Communicate(text, voice).save(f.name)
-            proc = await asyncio.create_subprocess_exec(
+            await _run_quiet(
                 "ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", f.name
             )
-            await proc.wait()
     except Exception as e:  # noqa: BLE001
-        print(f"[tts] pominięto: {e}")
+        _log(f"[tts] pominięto: {e}")
+
+
+async def speak_piper(text: str, model: str) -> None:
+    """Offline: Piper (neuronowy, lokalny) -> wav -> ffplay."""
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".wav") as f:
+            await _run_quiet(
+                "piper", "--model", model, "--output_file", f.name, stdin=text.encode()
+            )
+            await _run_quiet(
+                "ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", f.name
+            )
+    except Exception as e:  # noqa: BLE001
+        _log(f"[tts] pominięto: {e}")
+
+
+async def speak_espeak(text: str, language: str) -> None:
+    """Offline: espeak-ng (prosty, ale wszędzie i bez modeli)."""
+    try:
+        await _run_quiet("espeak-ng", "-v", language, text)
+    except Exception as e:  # noqa: BLE001
+        _log(f"[tts] pominięto: {e}")
+
+
+def make_speaker(s):
+    """Wybiera backend TTS wg ustawień (patrz offline.resolve_tts_backend)."""
+    from radio_agent.offline import resolve_tts_backend
+
+    backend = resolve_tts_backend(s)
+    if backend == "edge":
+        return lambda text: speak_edge_tts(text, s.tts_voice)
+    if backend == "piper":
+        return lambda text: speak_piper(text, s.piper_model)
+    if backend == "espeak":
+        return lambda text: speak_espeak(text, s.language)
+
+    async def silent(text: str) -> None:
+        _log(f"[tts:off] {text}")
+
+    return silent

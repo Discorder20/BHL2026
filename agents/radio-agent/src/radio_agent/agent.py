@@ -8,11 +8,25 @@ def _production_deps():
     from langchain.agents import create_agent
     from langchain_core.tools import tool
     from radio_agent.config import Settings
+    from radio_agent.procedures import (
+        DISCLAIMER,
+        NO_PROCEDURE,
+        ProcedureStore,
+        translate_query,
+    )
     from radio_agent.store import Store
 
     from shared_models import get_model
 
-    store = Store(Settings.from_env().db_path)
+    settings = Settings.from_env()
+    store = Store(settings.db_path)
+    procedures = ProcedureStore(settings.procedures_db)
+
+    @tool
+    async def get_segments(ids: list[int]) -> list[dict]:
+        """Pełny tekst segmentów transkrypcji o podanych numerach (pole segment_ids zdarzeń i notatek).
+        Użyj, żeby pokazać operatorowi źródło informacji."""
+        return await asyncio.to_thread(store.get_segments, ids)
 
     @tool
     async def get_notes(hours: float = 24, min_importance: int = 1) -> list[dict]:
@@ -25,6 +39,18 @@ def _production_deps():
         return await asyncio.to_thread(store.recent_digests, n)
 
     @tool
+    async def get_events(hours: float = 24, min_urgency: int = 1) -> list[dict]:
+        """Ustrukturyzowane zdarzenia kryzysowe (typ, lokalizacja, poszkodowani, pilność 1-5) z ostatnich `hours` godzin.
+        Zdarzenia zgłoszone wielokrotnie są scalone (pole count = liczba zgłoszeń); verified=1 oznacza, że cytat dowodowy
+        potwierdzono w transkrypcji."""
+        return await asyncio.to_thread(store.recent_events, hours, min_urgency)
+
+    @tool
+    async def get_event_reports(event_id: int) -> list[dict]:
+        """Wszystkie pojedyncze zgłoszenia (z cytatami dowodowymi z transkrypcji) scalone w zdarzenie o danym id."""
+        return await asyncio.to_thread(store.event_reports, event_id)
+
+    @tool
     async def search_transcript(query: str) -> list[dict]:
         """Szuka słowa/frazy w surowej transkrypcji radia."""
         return await asyncio.to_thread(store.search_segments, query)
@@ -34,15 +60,57 @@ def _production_deps():
         """Ostatnie n fragmentów transkrypcji (co radio mówi teraz)."""
         return await asyncio.to_thread(store.tail, n)
 
+    @tool
+    async def find_procedure(query: str, event_type: str = "") -> dict:
+        """Szuka procedury pierwszej pomocy w lokalnej bazie (FirstAidQA, offline). `query` PO ANGIELSKU, np.
+        "burns hands", "choking adult", "severe bleeding"; opcjonalnie `event_type` zdarzenia (np. "pożar") jako
+        podpowiedź. Zwraca wyniki z polem citation ([procedura #id, źródło]); pusta lista = brak procedury w bazie."""
+        q = (
+            query
+            if not event_type
+            else f"{translate_query('', event_type)} {query}".strip()
+        )
+        found = await asyncio.to_thread(procedures.search, q, 3)
+        return {
+            "found": len(found),
+            "results": [
+                {"citation": r["citation"], "title": r["title"], "text": r["text"]}
+                for r in found
+            ],
+            "note": DISCLAIMER if found else NO_PROCEDURE,
+        }
+
     return create_agent(
         get_model("MODEL"),
-        tools=[get_notes, get_summaries, search_transcript, latest_transcript],
+        tools=[
+            find_procedure,
+            get_events,
+            get_event_reports,
+            get_segments,
+            get_notes,
+            get_summaries,
+            search_transcript,
+            latest_transcript,
+        ],
         system_prompt=(
             "Jesteś asystentem, który odpowiada na pytania o treść słuchanego radia. "
-            "Korzystaj z narzędzi, odpowiadaj po polsku i zwięźle. Niczego nie zgaduj ponad zapisane dane."
+            "Korzystaj z narzędzi, odpowiadaj po polsku i zwięźle. Niczego nie zgaduj ponad zapisane dane. "
+            "Przy pytaniach o zagrożenia i incydenty zacznij od get_events; zdarzenia z verified=0 oznacz jako "
+            "niepotwierdzone w transkrypcji. Przy każdej informacji podaj źródło w formie [zdarzenie #id], "
+            "[nota #id] albo [segment #id, HH:MM] na podstawie pól id/ts/segment_ids z wyników narzędzi "
+            "(przy informacji krytycznej dołącz [segment #id] ze źródłem; get_segments pokaże jego pełny tekst); "
+            "pozycje z approval=rejected opisz jako odrzucone przez operatora; "
+            "Pytania o to, co robić (pierwsza pomoc, zachowanie przy zagrożeniu): wywołaj find_procedure z zapytaniem "
+            "PO ANGIELSKU i podaj checklistę kroków po polsku, wyłącznie z wyników narzędzia, z cytatem "
+            "[procedura #id, źródło] przy każdej procedurze; niczego nie dodawaj z własnej wiedzy; przy pustym wyniku "
+            'napisz "brak procedury w bazie"; przy zagrożeniu życia dopisz, że trzeba dzwonić 112; '
+            "jeśli danych brak, powiedz to wprost."
         ),
         name="radio-assistant",
     )
+
+
+build_chat_agent = _production_deps
 
 
 async def make_graph():

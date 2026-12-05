@@ -1,0 +1,5 @@
+data/*.db
+data/backups/
+.langgraph_api/
+.pytest_cache/
+__pycache__/

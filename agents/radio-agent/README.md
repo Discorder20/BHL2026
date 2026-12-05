@@ -123,7 +123,9 @@ PYTHONPATH=src:.. uv run --project .. langgraph dev --config langgraph-radio.jso
 Główna aplikacja to własny interfejs Next.js/React pod `http://localhost:3000` — nie osadza
 gotowego UI LangChain. Lewy panel pokazuje status radia i bloki wybrane przez UI Deep Agenta,
 a po prawej działa własny czat z asystentem radia. Pytanie z sugerowanej akcji trafia do pola
-czatu; prośby typu „ukryj transkrypcję” są obsługiwane narzędziem `manage_ui`.
+czatu; prośby typu „ukryj transkrypcję” są obsługiwane narzędziem `manage_ui`. Panel statusu
+zawiera kompaktowe sterowanie nasłuchem: wybór lokalnego nagrania z `data/recordings/` i start/stop.
+Graf procesu jest pokazany pionowo obok kontrolek; źródła spoza katalogu nagrań nie są udostępniane.
 
 Uruchom trzy procesy w osobnych terminalach:
 

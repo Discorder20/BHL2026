@@ -9,7 +9,6 @@ from pathlib import Path
 
 UI_AGENT_DIR = Path(__file__).resolve().parents[1]
 AGENTS_DIR = UI_AGENT_DIR.parent
-RADIO_AGENT_DIR = AGENTS_DIR / "radio-agent"
 AGENT_NAME = "Crisis Radio & UI Agent (BHL2026)"
 
 
@@ -22,8 +21,6 @@ def build_config() -> dict:
                     "run",
                     "--project",
                     str(AGENTS_DIR),
-                    "--extra",
-                    "radio",
                     "python",
                     "-m",
                     "ui_agent.acp_server",
@@ -32,7 +29,6 @@ def build_config() -> dict:
                     "PYTHONPATH": os.pathsep.join(
                         [
                             str(UI_AGENT_DIR / "src"),
-                            str(RADIO_AGENT_DIR / "src"),
                             str(AGENTS_DIR),
                         ]
                     ),

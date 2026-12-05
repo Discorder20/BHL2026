@@ -112,7 +112,13 @@ function FlowNode({
       graphOrder.indexOf(id) < graphOrder.indexOf(activeNode));
   return (
     <g
-      className={`radio-flow-node${current ? " is-current" : past ? " is-past" : ""}`}
+      className={[
+        "radio-flow-node",
+        current && "is-current",
+        !current && past && "is-past",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       aria-current={current ? "step" : undefined}
     >
       <rect
@@ -182,6 +188,10 @@ function FlowGraph({
             markerEnd="url(#radio-arrow)"
           />
           <path
+            d="M386 48 H660 V205 H645"
+            markerEnd="url(#radio-arrow)"
+          />
+          <path
             d="M500 125 H480"
             markerEnd="url(#radio-arrow)"
           />
@@ -223,7 +233,13 @@ function FlowGraph({
             x="406"
             y="42"
           >
-            interwał / EOF
+            interwał lub EOF + tekst
+          </text>
+          <text
+            x="485"
+            y="76"
+          >
+            EOF bez tekstu
           </text>
           <text
             x="481"
@@ -334,7 +350,9 @@ function formatTime(timestamp: number): string {
 function Waveform({ playing }: { playing: boolean }) {
   return (
     <div
-      className={`radio-waveform${playing ? "is-playing" : ""}`}
+      className={["radio-waveform", playing && "is-playing"]
+        .filter(Boolean)
+        .join(" ")}
       aria-hidden="true"
     >
       {Array.from({ length: 28 }, (_, index) => (
@@ -615,10 +633,17 @@ export function RadioDashboard({
   return (
     <div className="radio-dashboard">
       <div
-        className={`radio-overview-grid${data?.audio_available ? "" : " radio-overview-grid-single"}`}
+        className={[
+          "radio-overview-grid",
+          !data?.audio_available && "radio-overview-grid-single",
+        ]
+          .filter(Boolean)
+          .join(" ")}
       >
         <Card
-          className={`radio-status-card${progress?.active ? " is-active" : ""}`}
+          className={["radio-status-card", progress?.active && "is-active"]
+            .filter(Boolean)
+            .join(" ")}
         >
           <CardHeader className="pb-2">
             <CardDescription className="radio-eyebrow">
@@ -630,7 +655,13 @@ export function RadioDashboard({
             </CardDescription>
             <CardTitle className="flex items-center gap-2 text-base text-white">
               <span
-                className={`radio-status-dot${progress?.active ? " is-active" : progress?.complete ? " is-done" : ""}`}
+                className={[
+                  "radio-status-dot",
+                  progress?.active && "is-active",
+                  !progress?.active && progress?.complete && "is-done",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 aria-hidden="true"
               />
               <span aria-live="polite">{status}</span>
@@ -674,7 +705,9 @@ export function RadioDashboard({
                   Odsłuch audycji / nagrania
                 </span>
                 <span
-                  className={`radio-audio-badge${playing ? " is-playing" : ""}`}
+                  className={["radio-audio-badge", playing && "is-playing"]
+                    .filter(Boolean)
+                    .join(" ")}
                 >
                   {playing ? "ODTWARZANIE" : "AUDIO"}
                 </span>
@@ -722,7 +755,9 @@ export function RadioDashboard({
             onClick={() => void curateUi()}
           >
             <Activity
-              className={`size-4${isCurating ? " animate-pulse" : ""}`}
+              className={["size-4", isCurating && "animate-pulse"]
+                .filter(Boolean)
+                .join(" ")}
             />
             {isCurating ? "Układam ekran…" : "Odśwież ekran"}
           </Button>

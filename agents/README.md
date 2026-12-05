@@ -59,6 +59,24 @@ uv run --project agents python agents/ui-agent/scripts/install_acp.py
 ```
 
 W JetBrains Air agent „Crisis Radio & UI Agent (BHL2026)” korzysta z istniejącego
-serwera ACP radia i narzędzi do zarządzania widokiem UI. Zależność ACP jest
-dostępna przez `--extra radio`, a stdout serwera pozostaje zarezerwowany dla
-protokołu JSON-RPC.
+narzędzi UI, pamięci i danych radia. `deepagents-acp` jest zależnością projektu,
+a stdout serwera pozostaje zarezerwowany dla protokołu JSON-RPC.
+
+## Docker Compose
+
+Z katalogu głównego repozytorium skopiuj przykładową konfigurację, jeśli jeszcze
+nie masz własnego `agents/.env`, uzupełnij klucze modelu i uruchom cały dashboard:
+
+```bash
+cp agents/.env.example agents/.env
+docker compose up --build
+```
+
+Otwórz `http://localhost:3000`. Compose uruchamia backend radia na porcie 2025,
+backend czatu na 2024 i frontend. Baza oraz nagrania są współdzielone z
+`agents/radio-agent/data`, więc pozostają na dysku po zatrzymaniu kontenerów.
+TTS jest domyślnie wyłączony, bo kontener nie ma wyjścia audio. Jeśli model/API
+działa na hoście, ustaw w `agents/.env` jego adres na
+`http://host.docker.internal:4000/v1` zamiast `localhost`.
+
+Zatrzymanie: `docker compose down`. Dane z bazy nie są usuwane.

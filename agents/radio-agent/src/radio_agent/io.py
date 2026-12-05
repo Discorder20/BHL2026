@@ -14,6 +14,7 @@ class AudioSource:
         self.url = url
         self.chunk_bytes = chunk_seconds * SAMPLE_RATE * 2
         self._proc: asyncio.subprocess.Process | None = None
+        self._eof = False
         self._is_file = not url.startswith(("http://", "https://", "rtmp", "icecast"))
 
     async def _start(self) -> None:
@@ -36,6 +37,8 @@ class AudioSource:
 
     async def read(self) -> bytes | None:
         """Bajty PCM albo None na końcu źródła (tylko plik; strumień łączy się ponownie)."""
+        if self._is_file and self._eof:
+            return None
         if self._proc is None:
             await self._start()
         assert self._proc and self._proc.stdout
@@ -45,6 +48,7 @@ class AudioSource:
             data = e.partial
             self._proc = None
             if self._is_file:
+                self._eof = True
                 return data or None
             # strumień zerwany: zwróć co jest, następny read() połączy ponownie
             if not data:

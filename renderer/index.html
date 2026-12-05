@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; media-src 'self' blob:;" />
+  <title>DIORA STT-74 — Retro Radio Transkryptor & Agent Bezpieczeństwa</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-state="idle" data-security="idle">
+  <div class="radio-cabinet">
+    <!-- Decorative corner screws -->
+    <span class="screw screw-tl" aria-hidden="true"></span>
+    <span class="screw screw-tr" aria-hidden="true"></span>
+    <span class="screw screw-bl" aria-hidden="true"></span>
+    <span class="screw screw-br" aria-hidden="true"></span>
+
+    <!-- Top wooden bezel / custom titlebar -->
+    <header class="cabinet-header">
+      <div class="brand-plate">
+        <span class="brand-emblem">✦</span>
+        <span class="brand-name">DIORA</span>
+        <span class="brand-model">STT-74 · TRANSKRYPTOR &amp; NASŁUCH BEZPIECZEŃSTWA</span>
+      </div>
+      <div class="header-right">
+        <div class="env-badge" id="envBadge" title="Status połączenia z main.py i Google Speech-to-Text">
+          <span class="env-dot" id="envDot"></span>
+          <span id="envText">STT: ...</span>
+        </div>
+        <div class="env-badge" id="agentBadge" title="Status agenta Ollama gemma4:e2b">
+          <span class="env-dot" id="agentDot"></span>
+          <span id="agentBadgeText">AGENT: ...</span>
+        </div>
+        <button
+          type="button"
+          class="wifi-btn wifi-checking"
+          id="btnWifi"
+          title="Sprawdzanie połączenia Wi-Fi..."
+          aria-label="Status Wi-Fi"
+        >
+          <span class="wifi-jewel" aria-hidden="true"></span>
+          <span class="wifi-label" id="wifiLabel">WI-FI</span>
+        </button>
+        <div class="window-controls">
+          <button class="win-btn" id="btnMinimize" title="Minimalizuj" aria-label="Minimalizuj">—</button>
+          <button class="win-btn win-close" id="btnClose" title="Zamknij" aria-label="Zamknij">×</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Brass trim separator -->
+    <div class="brass-strip" aria-hidden="true"></div>
+
+    <!-- Main radio face -->
+    <main class="radio-face">
+      <!-- Upper section: Speaker grille + VU meter | Glowing glass dial -->
+      <section class="upper-bay">
+        <!-- Left bay: Speaker + VU meter -->
+        <div class="speaker-column">
+          <div class="speaker-grille" aria-hidden="true">
+            <div class="speaker-mesh"></div>
+            <div class="speaker-badge">HI-FI · MONO 16kHz</div>
+          </div>
+
+          <div class="vu-panel">
+            <div class="vu-housing">
+              <div class="vu-glass">
+                <svg class="vu-svg" viewBox="0 0 220 112" aria-label="Wskaźnik poziomu mikrofonu VU">
+                  <defs>
+                    <radialGradient id="vuGlow" cx="50%" cy="95%" r="85%">
+                      <stop offset="0%" stop-color="#ffe8b0" />
+                      <stop offset="65%" stop-color="#f0c97a" />
+                      <stop offset="100%" stop-color="#b9873d" />
+                    </radialGradient>
+                  </defs>
+                  <rect x="0" y="0" width="220" height="112" rx="6" fill="url(#vuGlow)" />
+                  <path d="M 32 88 A 82 82 0 0 1 146 28" fill="none" stroke="#2c1d10" stroke-width="2.5" />
+                  <path d="M 146 28 A 82 82 0 0 1 188 88" fill="none" stroke="#b92318" stroke-width="4" />
+                  <g stroke="#2c1d10" stroke-width="1.6">
+                    <line x1="37" y1="82" x2="46" y2="85" />
+                    <line x1="50" y1="62" x2="58" y2="68" />
+                    <line x1="68" y1="45" x2="74" y2="53" />
+                    <line x1="91" y1="34" x2="94" y2="43" />
+                    <line x1="115" y1="29" x2="115" y2="39" />
+                    <line x1="138" y1="31" x2="135" y2="40" />
+                  </g>
+                  <g stroke="#b92318" stroke-width="2">
+                    <line x1="158" y1="40" x2="152" y2="48" />
+                    <line x1="175" y1="56" x2="167" y2="62" />
+                    <line x1="185" y1="77" x2="176" y2="80" />
+                  </g>
+                  <text x="27" y="77" class="vu-txt">-20</text>
+                  <text x="56" y="42" class="vu-txt">-10</text>
+                  <text x="108" y="22" class="vu-txt">-3</text>
+                  <text x="148" y="24" class="vu-txt vu-red">0</text>
+                  <text x="178" y="51" class="vu-txt vu-red">+3</text>
+                  <text x="110" y="70" text-anchor="middle" class="vu-title">VU · MIC</text>
+                  <g id="vuNeedleGroup" transform="rotate(-48 110 104)">
+                    <line x1="110" y1="104" x2="110" y2="20" stroke="#9e1710" stroke-width="2.4" stroke-linecap="round" />
+                  </g>
+                  <circle cx="110" cy="104" r="10" fill="#23170e" stroke="#8a6c40" stroke-width="2" />
+                  <circle cx="110" cy="104" r="3.5" fill="#d3a85b" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right bay: Illuminated tuning dial + Magic Eye + Nixie Timer -->
+        <div class="dial-column">
+          <div class="dial-glass">
+            <div class="dial-top-row">
+              <div class="pilot-lamp-wrap">
+                <span class="pilot-lamp" id="pilotLamp"></span>
+                <span class="pilot-label" id="pilotLabel">CZUWANIE</span>
+              </div>
+
+              <div class="magic-eye" title="Oko magiczne — czułość sygnału mikrofonu">
+                <span class="magic-eye-label">EM84</span>
+                <div class="magic-eye-tube">
+                  <div class="magic-eye-bar magic-eye-left" id="magicLeft"></div>
+                  <div class="magic-eye-gap"></div>
+                  <div class="magic-eye-bar magic-eye-right" id="magicRight"></div>
+                </div>
+              </div>
+
+              <div class="nixie-clock" title="Czas nagrania">
+                <span class="nixie-digits" id="timerDisplay">00:00</span>
+              </div>
+            </div>
+
+            <div class="frequency-scale">
+              <div class="scale-band-labels">
+                <span>UKF · MHz</span>
+                <span>GOOGLE STT · OLLAMA GEMMA4:E2B</span>
+                <span>PL-PL</span>
+              </div>
+
+              <div class="scale-ticks">
+                <span>88</span>
+                <span>92</span>
+                <span>96</span>
+                <span>100</span>
+                <span>104</span>
+                <span>108</span>
+              </div>
+
+              <div class="scale-rail">
+                <div class="scale-marks"></div>
+                <div class="tuning-needle" id="tuningNeedle"></div>
+              </div>
+
+              <div class="scale-stations">
+                <span>CZUWANIE</span>
+                <span>NA ANTENIE · REC</span>
+                <span>DEKODER STT</span>
+                <span>AGENT · GEMMA4</span>
+              </div>
+            </div>
+
+            <div class="dial-status-bar">
+              <span class="dial-wave" id="dialWave" aria-hidden="true">
+                <i></i><i></i><i></i><i></i><i></i>
+              </span>
+              <span class="dial-status-text" id="statusText">
+                Radio gotowe do odbioru — naciśnij „Rozpocznij nagranie”
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Middle section: Brushed brass control deck -->
+      <section class="control-deck">
+        <div class="deck-buttons">
+          <button class="radio-key key-start" id="btnStart" type="button">
+            <span class="key-led"></span>
+            <span class="key-label">ROZPOCZNIJ NAGRANIE</span>
+            <span class="key-sub">WEJŚCIE MIKROFONOWE</span>
+          </button>
+
+          <button class="radio-key key-stop" id="btnStop" type="button" disabled>
+            <span class="key-led"></span>
+            <span class="key-label">ZAKOŃCZ NAGRANIE</span>
+            <span class="key-sub">TRANSKRYBUJ I SPRAWDŹ BEZPIECZEŃSTWO</span>
+          </button>
+        </div>
+
+        <div class="deck-controls-row">
+          <label class="retro-field">
+            <span class="field-label">MIKROFON</span>
+            <select id="micSelect" class="retro-select">
+              <option value="">Domyślny mikrofon systemowy</option>
+            </select>
+          </label>
+
+          <label class="retro-field retro-field-compact">
+            <span class="field-label">JĘZYK STT</span>
+            <select id="langSelect" class="retro-select">
+              <option value="pl-PL" selected>Polski (pl-PL)</option>
+              <option value="en-US">English (en-US)</option>
+              <option value="de-DE">Deutsch (de-DE)</option>
+            </select>
+          </label>
+
+          <button class="retro-toggle active" id="btnAutoAgent" type="button" title="Automatycznie analizuj transkrypcję agentem Ollama gemma4:e2b">
+            <span class="toggle-dot"></span>
+            <span>AUTO-AGENT</span>
+          </button>
+
+          <button class="retro-toggle active" id="btnSoundToggle" type="button" title="Dźwięk mechanicznych klawiszy radia">
+            <span class="toggle-dot"></span>
+            <span>KLIK</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Lower section: Two-column split (Transcription | Security Agent + notatki.txt) -->
+      <section class="lower-split">
+        <!-- Left: Transcription tape -->
+        <div class="transcript-bay">
+          <div class="transcript-header">
+            <div class="transcript-title">
+              <span class="tape-icon">▤</span>
+              <span>TAŚMA TRANSKRYPCJI</span>
+              <span class="transcript-meta" id="transcriptMeta"></span>
+            </div>
+
+            <div class="transcript-actions">
+              <button class="mini-switch" id="btnPlayAudio" type="button" disabled title="Odsłuchaj ostatnie nagranie">
+                ▶ Odsłuchaj
+              </button>
+              <button class="mini-switch" id="btnCopy" type="button" disabled title="Kopiuj transkrypcję do schowka">
+                Kopiuj
+              </button>
+              <button class="mini-switch" id="btnOpenFile" type="button" title="Otwórz plik transkrypcja.txt">
+                transkrypcja.txt
+              </button>
+              <button class="mini-switch" id="btnClear" type="button" disabled title="Wyczyść podgląd">
+                Wyczyść
+              </button>
+            </div>
+          </div>
+
+          <div class="transcript-paper-frame">
+            <textarea
+              id="transcriptOutput"
+              class="transcript-output"
+              readonly
+              placeholder="Tutaj pojawi się transkrypcja nagrania z Google Speech-to-Text (main.py)..."
+            ></textarea>
+            <div class="error-banner hidden" id="errorBanner" role="alert"></div>
+          </div>
+
+          <div class="history-strip hidden" id="historyStrip">
+            <span class="history-label">HISTORIA:</span>
+            <div class="history-pills" id="historyPills"></div>
+          </div>
+        </div>
+
+        <!-- Right: Autonomous Security Agent (Ollama gemma4:e2b) + notatki.txt -->
+        <div class="security-bay" id="securityBay">
+          <div class="transcript-header">
+            <div class="transcript-title">
+              <span class="sec-lamp" id="secLamp"></span>
+              <span>AGENT BEZPIECZEŃSTWA</span>
+              <span class="sec-status-pill" id="secStatusPill">OCZEKIWANIE</span>
+            </div>
+
+            <div class="transcript-actions">
+              <button class="mini-switch" id="btnRunAgent" type="button" disabled title="Uruchom analizę bezpieczeństwa na obecnej transkrypcji">
+                Analizuj (gemma4)
+              </button>
+              <button class="mini-switch" id="btnOpenNotes" type="button" title="Otwórz plik notatki.txt">
+                notatki.txt
+              </button>
+            </div>
+          </div>
+
+          <!-- Agent Verdict & Tool Actions -->
+          <div class="agent-verdict-box" id="agentVerdictBox">
+            <div class="agent-verdict-text" id="agentVerdictText">
+              Agent (Ollama gemma4:e2b) automatycznie oceni nagranie po transkrypcji i dopisze ważny komunikat bezpieczeństwa do pliku notatki.txt.
+            </div>
+            <div class="agent-tools-trace hidden" id="agentToolsTrace"></div>
+          </div>
+
+          <!-- Live notatki.txt readout -->
+          <div class="notes-subpanel">
+            <div class="notes-subheader">
+              <span>DZIENNIK ZDARZEŃ · notatki.txt</span>
+              <button class="notes-refresh-btn" id="btnRefreshNotes" type="button" title="Odśwież notatki.txt">↻ Odśwież</button>
+            </div>
+            <pre class="notes-content" id="notesContent">Brak zapisanych zdarzeń bezpieczeństwa w notatki.txt.</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Hidden audio player for playback of last recording -->
+    <audio id="audioPlayback" class="hidden"></audio>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

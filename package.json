@@ -1,0 +1,20 @@
+{
+  "name": "retro-radio-transkryptor",
+  "version": "1.0.0",
+  "description": "Retro radio desktop app in Electron for microphone transcription using Google Speech-to-Text via main.py",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "node electron/start.js"
+  },
+  "keywords": [
+    "electron",
+    "radio",
+    "retro",
+    "speech-to-text",
+    "transcription"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^35.1.5"
+  }
+}

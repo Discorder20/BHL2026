@@ -1,0 +1,4 @@
+[2026-12-05 22:53:30] [NISKI] [Ostrzeżenie kryzysowe/Rozdystrybucja zasobów]
+Opis: Zarejestrowano komunikat dotyczący planowanej dystrybucji wody pod szkołą za dwie godziny.
+Cytat: "za dwie godziny rozpocznie się rozdystrybuowanie wody pod szkołą"
+--------------------------------------------------------

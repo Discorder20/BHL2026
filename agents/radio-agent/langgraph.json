@@ -1,0 +1,8 @@
+{
+  "dependencies": ["..", "."],
+  "graphs": {
+    "radio": "./src/radio_agent/graph.py:make_graph",
+    "agent": "./src/radio_agent/agent.py:graph"
+  },
+  "env": "../.env"
+}

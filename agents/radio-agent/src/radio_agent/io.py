@@ -1,0 +1,108 @@
+"""Brzegi systemu: źródło audio (ffmpeg), STT (faster-whisper), TTS (edge-tts).
+Ciężkie zależności importowane leniwie, żeby graf dało się zbudować i testować bez nich."""
+
+import asyncio
+import tempfile
+
+import numpy as np
+
+SAMPLE_RATE = 16000
+
+
+class AudioSource:
+    """Czyta strumień/plik przez ffmpeg jako PCM 16 kHz mono; read() zwraca porcję ~chunk_seconds."""
+
+    def __init__(self, url: str, chunk_seconds: int):
+        self.url = url
+        self.chunk_bytes = chunk_seconds * SAMPLE_RATE * 2
+        self._proc: asyncio.subprocess.Process | None = None
+        self._is_file = not url.startswith(("http://", "https://", "rtmp", "icecast"))
+
+    async def _start(self) -> None:
+        cmd = ["ffmpeg", "-loglevel", "error"]
+        if self._is_file:
+            cmd += ["-re"]  # tempo rzeczywiste, symuluje radio z pliku
+        else:
+            cmd += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+        cmd += ["-i", self.url, "-f", "s16le", "-ac", "1", "-ar", str(SAMPLE_RATE), "-"]
+        self._proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE)
+
+    async def read(self) -> bytes | None:
+        """Bajty PCM albo None na końcu źródła (tylko plik; strumień łączy się ponownie)."""
+        if self._proc is None:
+            await self._start()
+        assert self._proc and self._proc.stdout
+        try:
+            data = await self._proc.stdout.readexactly(self.chunk_bytes)
+        except asyncio.IncompleteReadError as e:
+            data = e.partial
+            self._proc = None
+            if self._is_file:
+                return data or None
+            # strumień zerwany: zwróć co jest, następny read() połączy ponownie
+            if not data:
+                await asyncio.sleep(2)
+                return b""
+        return data
+
+
+def pcm_to_wav(pcm: bytes) -> bytes:
+    import io
+    import wave
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SAMPLE_RATE)
+        w.writeframes(pcm)
+    return buf.getvalue()
+
+
+class ProxyTranscriber:
+    """STT przez LiteLLM proxy (OpenAI-compatible /audio/transcriptions), np. alias `whisper`."""
+
+    def __init__(self, base_url: str, api_key: str, model: str, language: str):
+        from openai import OpenAI
+
+        self.client = OpenAI(base_url=base_url, api_key=api_key, timeout=120, max_retries=2)
+        self.model, self.language = model, language
+
+    def transcribe(self, pcm: bytes) -> str:
+        r = self.client.audio.transcriptions.create(
+            model=self.model, file=("chunk.wav", pcm_to_wav(pcm), "audio/wav"), language=self.language
+        )
+        return (r.text or "").strip()
+
+
+class Transcriber:
+    """Lokalny faster-whisper (opcja zapasowa, gdy nie ma proxy)."""
+
+    def __init__(self, model_size: str, language: str):
+        self.model_size, self.language, self._model = model_size, language, None
+
+    def transcribe(self, pcm: bytes) -> str:
+        if self._model is None:
+            from faster_whisper import WhisperModel
+
+            self._model = WhisperModel(self.model_size, compute_type="int8")
+        audio = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
+        segments, _ = self._model.transcribe(
+            audio, language=self.language, vad_filter=True, condition_on_previous_text=False
+        )
+        return " ".join(s.text.strip() for s in segments).strip()
+
+
+async def speak_edge_tts(text: str, voice: str) -> None:
+    """Czyta tekst na głos (edge-tts + ffplay). Błędy TTS nie mogą zatrzymać nasłuchu."""
+    try:
+        import edge_tts
+
+        with tempfile.NamedTemporaryFile(suffix=".mp3") as f:
+            await edge_tts.Communicate(text, voice).save(f.name)
+            proc = await asyncio.create_subprocess_exec(
+                "ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", f.name
+            )
+            await proc.wait()
+    except Exception as e:  # noqa: BLE001
+        print(f"[tts] pominięto: {e}")

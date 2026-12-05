@@ -51,6 +51,7 @@ class Settings:
     dashboard_host: str = "127.0.0.1"
     dashboard_port: int = 8765
     dashboard_refresh_s: int = 5
+    ui_curator_enabled: bool = True
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -88,4 +89,5 @@ class Settings:
             dashboard_host=e("RADIO_DASHBOARD_HOST", "127.0.0.1"),
             dashboard_port=int(e("RADIO_DASHBOARD_PORT", "8765")),
             dashboard_refresh_s=int(e("RADIO_DASHBOARD_REFRESH", "5")),
+            ui_curator_enabled=e("RADIO_UI_CURATOR", "true").lower() == "true",
         )

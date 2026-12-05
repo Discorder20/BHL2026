@@ -3,5 +3,8 @@
   "graphs": {
     "radio": "./src/radio_agent/graph.py:make_graph"
   },
-  "env": "../.env"
+  "env": "../.env",
+  "http": {
+    "app": "./src/radio_agent/webapp.py:app"
+  }
 }

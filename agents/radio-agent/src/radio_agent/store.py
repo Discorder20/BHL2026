@@ -23,6 +23,11 @@ CREATE TABLE IF NOT EXISTS event_reports (
 CREATE TABLE IF NOT EXISTS audit (
     id INTEGER PRIMARY KEY, ts REAL, node TEXT, model TEXT, input TEXT, params TEXT,
     decision TEXT, duration_ms INTEGER, prev_hash TEXT, hash TEXT);
+CREATE TABLE IF NOT EXISTS ui_screen (
+    id INTEGER PRIMARY KEY CHECK (id = 1), updated_at REAL, screen_json TEXT);
+CREATE TABLE IF NOT EXISTS ui_prefs (
+    id INTEGER PRIMARY KEY CHECK (id = 1), focus TEXT, hidden_kinds TEXT,
+    updated_at REAL);
 """
 
 # Kolumny dodane po pierwszej wersji schematu (migracja działa też na starych bazach).
@@ -167,6 +172,70 @@ class Store:
                 "SELECT * FROM segments ORDER BY ts DESC LIMIT ?", (n,)
             ).fetchall()
         return [dict(r) for r in reversed(rows)]
+
+    def save_ui_screen(self, screen: dict) -> dict:
+        now = time.time()
+        payload = {**screen, "updated_at": now}
+        with self._c() as c:
+            c.execute(
+                """
+                INSERT INTO ui_screen(id, updated_at, screen_json)
+                VALUES (1, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    updated_at = excluded.updated_at,
+                    screen_json = excluded.screen_json
+                """,
+                (now, json.dumps(payload, ensure_ascii=False)),
+            )
+        return payload
+
+    def get_ui_screen(self) -> dict | None:
+        with self._c() as c:
+            row = c.execute("SELECT screen_json FROM ui_screen WHERE id = 1").fetchone()
+        return json.loads(row["screen_json"]) if row else None
+
+    def save_ui_prefs(
+        self, focus: str = "", hidden_kinds: list[str] | None = None
+    ) -> dict:
+        if len(focus) > 200:
+            raise ValueError("focus must be 200 characters or fewer")
+        allowed = {
+            "hero_alert",
+            "summary_brief",
+            "highlight_cards",
+            "live_transcript",
+            "suggested_actions",
+            "quiet_state",
+        }
+        hidden = list(dict.fromkeys(hidden_kinds or []))
+        invalid = set(hidden) - allowed
+        if invalid:
+            raise ValueError(f"Unknown UI block kinds: {', '.join(sorted(invalid))}")
+        now = time.time()
+        with self._c() as c:
+            c.execute(
+                """
+                INSERT INTO ui_prefs(id, focus, hidden_kinds, updated_at)
+                VALUES (1, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    focus = excluded.focus,
+                    hidden_kinds = excluded.hidden_kinds,
+                    updated_at = excluded.updated_at
+                """,
+                (focus, json.dumps(hidden, ensure_ascii=False), now),
+            )
+        return {"focus": focus, "hidden_kinds": hidden, "updated_at": now}
+
+    def get_ui_prefs(self) -> dict:
+        with self._c() as c:
+            row = c.execute("SELECT * FROM ui_prefs WHERE id = 1").fetchone()
+        if not row:
+            return {"focus": "", "hidden_kinds": [], "updated_at": None}
+        return {
+            "focus": row["focus"] or "",
+            "hidden_kinds": json.loads(row["hidden_kinds"] or "[]"),
+            "updated_at": row["updated_at"],
+        }
 
     # --- zdarzenia (ustrukturyzowane raporty z deduplikacją) -------------------------------
     def upsert_event(self, ev: dict, ts: float | None = None) -> tuple[int, bool]:

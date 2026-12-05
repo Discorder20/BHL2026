@@ -1,4 +1,22 @@
-# Agent Chat UI
+# Radio Radar UI
+
+## Radio Radar
+
+This Next.js app combines the live radio dashboard with a custom radio-assistant chat on one
+screen. It does not embed the upstream LangChain chat UI; the LangGraph SDK is used only for
+streaming assistant messages.
+
+Start the radio graph on port 2025 and the chat graph on port 2024, then run:
+
+```bash
+./start.sh
+```
+
+Open `http://localhost:3000`. Copy `.env.local.example` to `.env.local`; it configures the chat
+graph at 2024 and the radio API at 2025. `start.sh` prefers Bun and falls back to pnpm/Corepack.
+
+The upstream setup notes below are retained for reference; use the Radio Radar commands above in
+this repository.
 
 > **Fork notice:** this is a fork of [langchain-ai/agent-chat-ui](https://github.com/langchain-ai/agent-chat-ui),
 > vendored into this course repo for lesson **m5.5, "The Sales Assistant (Advanced)"**.

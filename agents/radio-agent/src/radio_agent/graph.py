@@ -129,6 +129,7 @@ class Deps:
     approver: Callable[[str, str], Awaitable[str]] | None = (
         None  # (tytuł, opis) -> approved|rejected|timeout|...
     )
+    ui_curator: Callable[[str], Awaitable[dict]] | None = None
 
 
 def build_radio_graph(d: Deps):
@@ -251,6 +252,32 @@ def build_radio_graph(d: Deps):
             "buffer": [RESET],
             "window_start": time.time(),
         }
+
+    async def curate_ui(state: RadioState) -> dict:
+        if d.ui_curator is None:
+            return {}
+        t0 = time.time()
+        try:
+            screen = await d.ui_curator("")
+            await audit(
+                "curate_ui",
+                state["digest"]["summary"],
+                f"odświeżono ekran: {screen['headline']}",
+                {
+                    "mood": screen["mood"],
+                    "blocks": [b["kind"] for b in screen["blocks"]],
+                },
+                t0,
+            )
+        except Exception as e:  # noqa: BLE001
+            print(f"[ui-curator] pominięto aktualizację ekranu: {e}", file=sys.stderr)
+            await audit(
+                "curate_ui",
+                state["digest"]["summary"],
+                f"błąd: {type(e).__name__}: {e}",
+                t0=t0,
+            )
+        return {}
 
     async def save_events(state: RadioState) -> dict:
         """Deterministyczna deduplikacja: to samo zdarzenie = jeden rekord z licznikiem zgłoszeń."""
@@ -381,6 +408,7 @@ def build_radio_graph(d: Deps):
     g.add_node("summarize", summarize)
     g.add_node("save_notes", save_notes)
     g.add_node("save_events", save_events)
+    g.add_node("curate_ui", curate_ui)
     g.add_node("approve", approve)
     g.add_node("speak", speak)
     g.add_edge(START, "capture")
@@ -388,7 +416,8 @@ def build_radio_graph(d: Deps):
     g.add_conditional_edges("transcribe", route_after_transcribe)
     g.add_edge("summarize", "save_notes")
     g.add_edge("save_notes", "save_events")
-    g.add_edge("save_events", "approve")
+    g.add_edge("save_events", "curate_ui")
+    g.add_edge("curate_ui", "approve")
     g.add_edge("approve", "speak")
     g.add_conditional_edges("speak", route_after_speak)
     # Pętla nasłuchu jest nieskończona z założenia -> wysoki limit rekurencji.
@@ -462,14 +491,22 @@ def _production_deps(radio_url: str | None = None):
             ]
         )
 
+    store = Store(s.db_path)
+    ui_curator = None
+    if s.ui_curator_enabled:
+        from radio_agent.ui_agent import build_ui_curator
+
+        ui_curator = build_ui_curator(store, s.interests)
+
     return Deps(
         settings=s,
-        store=Store(s.db_path),
+        store=store,
         source=AudioSource(s.radio_url, s.chunk_seconds),
         transcriber=stt,
         analyzer=analyze,
         speaker=make_speaker(s),
         model_name=os.environ.get("RADIO_SUMMARY_MODEL") or os.environ.get("MODEL", ""),
+        ui_curator=ui_curator,
     )
 
 

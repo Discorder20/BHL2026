@@ -80,32 +80,57 @@ def _production_deps():
             "note": DISCLAIMER if found else NO_PROCEDURE,
         }
 
+    tools = [
+        find_procedure,
+        get_events,
+        get_event_reports,
+        get_segments,
+        get_notes,
+        get_summaries,
+        search_transcript,
+        latest_transcript,
+    ]
+    system_prompt = (
+        "Jesteś asystentem, który odpowiada na pytania o treść słuchanego radia. "
+        "Korzystaj z narzędzi, odpowiadaj po polsku i zwięźle. Niczego nie zgaduj ponad zapisane dane. "
+        "Przy pytaniach o zagrożenia i incydenty zacznij od get_events; zdarzenia z verified=0 oznacz jako "
+        "niepotwierdzone w transkrypcji. Przy każdej informacji podaj źródło w formie [zdarzenie #id], "
+        "[nota #id] albo [segment #id, HH:MM] na podstawie pól id/ts/segment_ids z wyników narzędzi "
+        "(przy informacji krytycznej dołącz [segment #id] ze źródłem; get_segments pokaże jego pełny tekst); "
+        "pozycje z approval=rejected opisz jako odrzucone przez operatora; "
+        "Pytania o to, co robić (pierwsza pomoc, zachowanie przy zagrożeniu): wywołaj find_procedure z zapytaniem "
+        "PO ANGIELSKU i podaj checklistę kroków po polsku, wyłącznie z wyników narzędzia, z cytatem "
+        "[procedura #id, źródło] przy każdej procedurze; niczego nie dodawaj z własnej wiedzy; przy pustym wyniku "
+        'napisz "brak procedury w bazie"; przy zagrożeniu życia dopisz, że trzeba dzwonić 112; '
+        "jeśli danych brak, powiedz to wprost."
+    )
+
+    if settings.ui_curator_enabled:
+        from radio_agent.ui_agent import build_ui_curator
+
+        curate_ui = build_ui_curator(store, settings.interests)
+
+        @tool
+        async def manage_ui(instruction: str) -> dict:
+            """Steruje tym, co jest widoczne na dashboardzie. Użyj, gdy użytkownik prosi o zmianę tematu, ukrycie/pokazanie transkrypcji albo odświeżenie ekranu."""
+            screen = await curate_ui(instruction)
+            return {
+                "status": "updated",
+                "headline": screen["headline"],
+                "rationale": screen["rationale"],
+                "blocks": [block["kind"] for block in screen["blocks"]],
+            }
+
+        tools.append(manage_ui)
+        system_prompt += (
+            " Możesz zmienić ekran dashboardu narzędziem manage_ui, gdy użytkownik prosi "
+            "o zmianę widoku; po wywołaniu potwierdź wyłącznie faktycznie zapisany rezultat."
+        )
+
     return create_agent(
         get_model("MODEL"),
-        tools=[
-            find_procedure,
-            get_events,
-            get_event_reports,
-            get_segments,
-            get_notes,
-            get_summaries,
-            search_transcript,
-            latest_transcript,
-        ],
-        system_prompt=(
-            "Jesteś asystentem, który odpowiada na pytania o treść słuchanego radia. "
-            "Korzystaj z narzędzi, odpowiadaj po polsku i zwięźle. Niczego nie zgaduj ponad zapisane dane. "
-            "Przy pytaniach o zagrożenia i incydenty zacznij od get_events; zdarzenia z verified=0 oznacz jako "
-            "niepotwierdzone w transkrypcji. Przy każdej informacji podaj źródło w formie [zdarzenie #id], "
-            "[nota #id] albo [segment #id, HH:MM] na podstawie pól id/ts/segment_ids z wyników narzędzi "
-            "(przy informacji krytycznej dołącz [segment #id] ze źródłem; get_segments pokaże jego pełny tekst); "
-            "pozycje z approval=rejected opisz jako odrzucone przez operatora; "
-            "Pytania o to, co robić (pierwsza pomoc, zachowanie przy zagrożeniu): wywołaj find_procedure z zapytaniem "
-            "PO ANGIELSKU i podaj checklistę kroków po polsku, wyłącznie z wyników narzędzia, z cytatem "
-            "[procedura #id, źródło] przy każdej procedurze; niczego nie dodawaj z własnej wiedzy; przy pustym wyniku "
-            'napisz "brak procedury w bazie"; przy zagrożeniu życia dopisz, że trzeba dzwonić 112; '
-            "jeśli danych brak, powiedz to wprost."
-        ),
+        tools=tools,
+        system_prompt=system_prompt,
         name="radio-assistant",
     )
 

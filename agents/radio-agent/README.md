@@ -118,32 +118,45 @@ cd agents/radio-agent
 PYTHONPATH=src:.. uv run --project .. langgraph dev --config langgraph-radio.json --port 2025
 ```
 
-Chat UI pozostaje pod `http://localhost:3000`, dashboard pod `http://127.0.0.1:8765`.
+## Radio Radar: dashboard i czat w jednym UI
 
-## Dashboard obok chat UI
+Główna aplikacja to własny interfejs Next.js/React pod `http://localhost:3000` — nie osadza
+gotowego UI LangChain. Lewy panel pokazuje status radia i bloki wybrane przez UI Deep Agenta,
+a po prawej działa własny czat z asystentem radia. Pytanie z sugerowanej akcji trafia do pola
+czatu; prośby typu „ukryj transkrypcję” są obsługiwane narzędziem `manage_ui`.
 
-Dashboard jest osobną, read-only stroną WWW. Nie zastępuje czatu — chat UI nadal służy do pytań,
-tool calli i cytowania zapisanych danych, a dashboard pokazuje bieżący stan bazy.
+Uruchom trzy procesy w osobnych terminalach:
 
 ```bash
+# Terminal 1: cykliczny graf radia i endpointy /radio/feed, /radio/media, /radio/ui/curate
 cd agents/radio-agent
-PYTHONPATH=src:.. uv run --project .. python scripts/dashboard.py
+PYTHONPATH=src:.. uv run --project .. langgraph dev --config langgraph-radio.json --port 2025
 ```
 
-Domyślnie otwórz:
-
-```text
-http://127.0.0.1:8765/
+```bash
+# Terminal 2: graf asystenta czatu
+cd agents/radio-agent
+PYTHONPATH=src:.. uv run --project .. langgraph dev --config langgraph-agent.json --port 2024
 ```
 
-Dashboard odświeża dane co 5 s i pokazuje zdarzenia, notatki, liczniki oraz integralność audytu.
-Dane pobiera wyłącznie do odczytu z `RADIO_DB` (domyślnie `data/radio.db`). Opcjonalna konfiguracja:
-
-```env
-RADIO_DASHBOARD_HOST=127.0.0.1
-RADIO_DASHBOARD_PORT=8765
-RADIO_DASHBOARD_REFRESH=5
+```bash
+# Terminal 3: zintegrowany frontend (Bun jest używany automatycznie, jeśli jest zainstalowany)
+cd agents/agent-chat-ui
+./start.sh
 ```
+
+Otwórz `http://localhost:3000`. Konfiguracja w `agents/agent-chat-ui/.env.local`:
+`NEXT_PUBLIC_API_URL=http://localhost:2024`, `NEXT_PUBLIC_ASSISTANT_ID=agent` oraz
+`RADIO_AGENT_API_URL=http://127.0.0.1:2025`. Przykład znajduje się w `.env.local.example`.
+
+Po każdej analizie radia kurator zapisuje w SQLite dynamiczny ekran: alert, skrót, karty,
+transkrypcję na żywo, pytania sugerowane albo spokojny stan. Zmiany układu i preferencje (temat,
+ukryte bloki) są przechowywane w tej samej bazie. `RADIO_UI_CURATOR=false` wyłącza kuratora;
+bez niego radio i czat nadal działają, ale dynamiczny ekran nie będzie aktualizowany przez agenta.
+
+Odtwarzacz udostępnia wyłącznie lokalne pliki z `data/recordings/`, także z obsługą HTTP Range.
+Legacy samodzielny dashboard Python nadal można uruchomić przez `python scripts/dashboard.py`
+na porcie 8765.
 
 W Air uruchom komendę:
 

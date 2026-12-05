@@ -89,6 +89,51 @@ def test_interval_batches_segments(tmp_path):
     )  # jedno podsumowanie na koniec (flush)
 
 
+def test_graph_curates_screen_after_saving_events(tmp_path):
+    screens = []
+
+    async def analyzer(transcript, previous):
+        return Digest(summary="ważny komunikat", notes=[])
+
+    async def speaker(text):
+        return None
+
+    async def curate(instruction):
+        screens.append(instruction)
+        return {
+            "headline": "Ważny komunikat",
+            "mood": "active",
+            "blocks": [{"kind": "summary_brief"}],
+        }
+
+    base = Settings.from_env()
+    s = Settings(
+        **{
+            **base.__dict__,
+            "summary_interval_s": 0,
+            "speak": False,
+            "db_path": tmp_path / "ui.db",
+        }
+    )
+    store = Store(s.db_path)
+    graph = build_radio_graph(
+        Deps(
+            s,
+            store,
+            FakeSource(1),
+            FakeSTT(),
+            analyzer,
+            speaker,
+            ui_curator=curate,
+        )
+    )
+
+    asyncio.run(graph.ainvoke({}))
+
+    assert screens == [""]
+    assert any(row["node"] == "curate_ui" for row in store.recent_audit(20))
+
+
 def test_filter_transcript_segment_removes_hallucinations():
     assert filter_transcript_segment("") == ""
     assert filter_transcript_segment("   ") == ""

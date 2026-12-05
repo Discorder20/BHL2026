@@ -1,4 +1,4 @@
-from radio_agent.dashboard import page, payload, verify_audit
+from radio_agent.dashboard import _media_file, page, payload, verify_audit
 from radio_agent.store import Store
 
 
@@ -40,9 +40,14 @@ def test_dashboard_payload_and_audit(tmp_path):
     assert verify_audit(db)[0] is True
 
     html = page(db, refresh_s=5)
-    assert "Radio Agent — zdarzenia kryzysowe" in html
+    assert "Radio Agent" in html
     assert "Pożar" in html
     assert '<iframe src="http://localhost:3000"' in html
+    assert "Transkrypcja na żywo" in html
+    assert 'id="radio-audio"' in html
+    assert 'class="visualizer"' in html
+    assert "#080d12" in html
+    assert "refreshDashboard" in html
 
 
 def test_dashboard_missing_database_is_safe(tmp_path):
@@ -56,3 +61,33 @@ def test_dashboard_missing_database_is_safe(tmp_path):
         "audit": 0,
     }
     assert "Radio Agent" in page(tmp_path / "brak.db", refresh_s=5)
+
+
+def test_dashboard_only_serves_audio_from_recordings_directory(tmp_path):
+    db = tmp_path / "radio.db"
+    store = Store(db)
+    recording_dir = tmp_path / "recordings"
+    recording_dir.mkdir()
+    mp3 = recording_dir / "demo.mp3"
+    mp3.write_bytes(b"mp3 bytes")
+    store.add_audit("capture", str(mp3))
+
+    assert _media_file(db, recording_dir) == mp3
+    outside = tmp_path / "outside.mp3"
+    outside.write_bytes(b"not served")
+    other_db = tmp_path / "other.db"
+    Store(other_db).add_audit("capture", str(outside))
+    assert _media_file(other_db, recording_dir) is None
+
+
+def test_dashboard_shows_completed_mp3_on_initial_render(tmp_path):
+    db = tmp_path / "radio.db"
+    store = Store(db)
+    store.add_audit("capture", "demo.mp3", decision="EOF")
+    store.add_audit("speak", decision="summary saved")
+
+    data = payload(db)
+    assert data["progress"]["complete"] is True
+    html = page(db, refresh_s=5)
+    assert "Przetwarzanie MP3 zakończone" in html
+    assert 'class="dot done"' in html

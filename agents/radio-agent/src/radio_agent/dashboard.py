@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import html
 import json
+import mimetypes
 import sqlite3
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -61,6 +62,91 @@ def table_exists(con: sqlite3.Connection, table: str) -> bool:
     )
 
 
+def _latest_source(con: sqlite3.Connection) -> str:
+    if not table_exists(con, "audit"):
+        return ""
+    row = con.execute(
+        "SELECT input FROM audit WHERE node='capture' ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    return str(row["input"] or "") if row else ""
+
+
+def _media_file(db_path: Path, recordings_dir: Path | None = None) -> Path | None:
+    if not db_path.exists():
+        return None
+    con = _connect(db_path)
+    try:
+        source = _latest_source(con)
+    finally:
+        con.close()
+
+    if not source or urlparse(source).scheme:
+        return None
+    path = Path(source).expanduser()
+    if not path.is_absolute():
+        path = (Path.cwd() / path).resolve()
+    else:
+        path = path.resolve()
+    recordings_dir = (
+        recordings_dir or Path(__file__).resolve().parents[2] / "data" / "recordings"
+    ).resolve()
+    try:
+        path.relative_to(recordings_dir)
+    except ValueError:
+        return None
+    if path.is_file() and path.suffix.lower() in {".mp3", ".wav", ".m4a", ".ogg"}:
+        return path
+    return None
+
+
+def _source_display(source: str) -> str:
+    if not source:
+        return "Nieustalone"
+    parsed = urlparse(source)
+    if parsed.scheme:
+        return f"{parsed.hostname or parsed.scheme}{parsed.path}"
+    return Path(source).name or source
+
+
+def _progress(row: dict | None, source_eof: bool = False) -> dict:
+    if not row:
+        return {
+            "active": False,
+            "complete": False,
+            "stage": "Brak danych o pracy agenta",
+            "decision": "",
+        }
+    decision = str(row.get("decision") or "")
+    node = row.get("node") or ""
+    if source_eof:
+        return {
+            "active": False,
+            "complete": True,
+            "stage": "Plik został przetworzony do końca",
+            "decision": decision,
+        }
+    stages = {
+        "capture": "Odbieranie audio",
+        "transcribe": "Transkrypcja audio",
+        "summarize": "Analiza i podsumowanie",
+        "save_notes": "Zapisywanie podsumowania i notatek",
+        "save_events": "Weryfikacja i aktualizacja zdarzeń",
+        "curate_ui": "Dobieranie widoku dashboardu",
+        "approve": "Wysłano prośbę o zgodę operatora",
+        "approval": "Zapis decyzji operatora",
+        "speak": "Odczyt podsumowania",
+        "backup": "Tworzenie kopii zapasowej",
+    }
+    recent = time.time() - float(row.get("ts") or 0) <= 120
+    return {
+        "active": recent,
+        "complete": False,
+        "stage": stages.get(node, node or "Nieznany etap"),
+        "decision": decision,
+        "ts": row.get("ts"),
+    }
+
+
 def payload(db_path: Path) -> dict:
     if not db_path.exists():
         return {
@@ -76,6 +162,10 @@ def payload(db_path: Path) -> dict:
             "events": [],
             "notes": [],
             "audit": [],
+            "segments": [],
+            "progress": _progress(None),
+            "source": "Nieustalone",
+            "audio_available": False,
             "audit_integrity": {"ok": True, "total": 0, "bad_id": None},
         }
     con = _connect(db_path)
@@ -113,12 +203,29 @@ def payload(db_path: Path) -> dict:
             notes = [dict(row) for row in rows]
 
         audit_rows = []
+        latest_audit = None
         if table_exists(con, "audit"):
             rows = con.execute(
                 "SELECT id, ts, node, model, decision, duration_ms "
                 "FROM audit ORDER BY id DESC LIMIT 20"
             ).fetchall()
             audit_rows = [dict(row) for row in reversed(rows)]
+            latest_audit = dict(rows[0]) if rows else None
+            source = _latest_source(con)
+            capture = con.execute(
+                "SELECT decision FROM audit WHERE node='capture' ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            source_eof = bool(capture and "EOF" in (capture["decision"] or ""))
+        else:
+            source = ""
+            source_eof = False
+
+        segments = []
+        if table_exists(con, "segments"):
+            rows = con.execute(
+                "SELECT id, ts, text FROM segments ORDER BY ts DESC LIMIT 30"
+            ).fetchall()
+            segments = [dict(row) for row in reversed(rows)]
 
         ok, audit_total, bad_id = verify_audit(db_path)
         return {
@@ -126,7 +233,11 @@ def payload(db_path: Path) -> dict:
             "counts": counts,
             "events": events,
             "notes": notes,
+            "segments": segments,
             "audit": audit_rows,
+            "progress": _progress(latest_audit, source_eof),
+            "source": _source_display(source),
+            "audio_available": _media_file(db_path) is not None,
             "audit_integrity": {"ok": ok, "total": audit_total, "bad_id": bad_id},
         }
     finally:
@@ -192,57 +303,285 @@ def page(db_path: Path, refresh_s: int) -> str:
             f"<span>({_esc(row['duration_ms'])} ms)</span></li>"
         )
 
+    segments = []
+    for segment in data["segments"]:
+        segments.append(
+            f'<article class="card transcript"><div class="meta">segment #{segment["id"]} · '
+            f"{_esc(_time(segment['ts']))}</div><p>{_esc(segment['text'])}</p></article>"
+        )
+    wave_bars = "".join("<span></span>" for _ in range(28))
+
+    script = """<script>
+const stageNames = ["Odbieranie audio","Transkrypcja audio","Analiza i podsumowanie","Zapisywanie podsumowania i notatek","Weryfikacja i aktualizacja zdarzeń","Odczyt podsumowania"];
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtTime = (ts) => ts ? new Date(ts * 1000).toLocaleTimeString() : "";
+function updateSteps(stage, active) {
+  const idx = stageNames.indexOf(stage);
+  $("agent-steps").innerHTML = stageNames.map((name, i) =>
+    `<span class="step ${i === idx && active ? "current" : (idx >= 0 && i < idx ? "past" : "")}">${esc(name)}</span>`
+  ).join("");
+}
+function updateEvents(rows) {
+  $("events").innerHTML = rows.length ? rows.map(e => `<article class="card event">
+    <div class="top"><strong>#${e.id} · ${esc(e.event_type)}</strong><span class="urgency">pilność ${e.urgency}/5</span></div>
+    <div class="meta">${esc(e.location || "lokalizacja nieznana")} · ${esc(fmtTime(e.last_ts))} · zgłoszeń: ${e.count}</div>
+    ${e.casualties == null ? "" : `<div class="meta">Poszkodowani: ${e.casualties}</div>`}
+    <p>${esc(e.description)}</p>${e.verified ? "" : '<span class="warn">⚠ niepotwierdzony cytat</span>'}
+  </article>`).join("") : "<p>Brak zdarzeń.</p>";
+}
+function updateSegments(rows) {
+  const pane = $("segments");
+  const wasNearBottom = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 60;
+  pane.innerHTML = rows.length ? rows.map(s => `<article class="card transcript">
+    <div class="meta">segment #${s.id} · ${esc(fmtTime(s.ts))}</div><p>${esc(s.text)}</p>
+  </article>`).join("") : '<p class="muted">Czekam na pierwsze fragmenty audio…</p>';
+  if (wasNearBottom) pane.scrollTop = pane.scrollHeight;
+}
+async function refreshDashboard() {
+  try {
+    const response = await fetch("/api/data", {cache:"no-store"});
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const d = await response.json();
+    const active = d.progress.active;
+    $("status-dot").className = "dot " + (active ? "active" : (d.progress.complete ? "done" : ""));
+    $("progress-card").classList.toggle("is-active", active);
+    $("agent-status").textContent = active ? "Radio Agent pracuje" : (d.progress.complete ? "Przetwarzanie MP3 zakończone" : "Oczekiwanie na pracę agenta");
+    $("agent-stage").textContent = d.progress.stage;
+    $("agent-decision").textContent = d.progress.decision || "";
+    $("radio-source").textContent = d.source;
+    updateSteps(d.progress.stage, active);
+    $("count-segments").textContent = d.counts.segments;
+    $("count-digests").textContent = d.counts.digests;
+    $("count-events").textContent = d.counts.events;
+    $("count-notes").textContent = d.counts.notes;
+    $("count-reports").textContent = d.counts.event_reports;
+    $("count-audit").textContent = d.audit_integrity.total;
+    $("events-chip").textContent = d.counts.events + " zapisane";
+    $("segments-chip").textContent = d.counts.segments + " segmentów";
+    const audit = d.audit_integrity;
+    $("audit-status").textContent = audit.ok ? "OK" : "NARUSZONA od wpisu #" + audit.bad_id;
+    $("audit-status").className = audit.ok ? "ok" : "bad";
+    $("audit").innerHTML = d.audit.length ? d.audit.map(r => `<li><code>#${r.id}</code> ${esc(fmtTime(r.ts))} <b>${esc(r.node)}</b> → ${esc(r.decision)} <span>(${r.duration_ms} ms)</span></li>`).join("") : "<li>Brak wpisów.</li>";
+    $("notes").innerHTML = d.notes.length ? d.notes.map(n => `<article class="card note">
+      <div class="top"><strong>#${n.id} · ${esc(n.title)}</strong><span class="urgency">ważność ${n.importance}/5</span></div>
+      <div class="meta">${esc(n.category)} · ${esc(fmtTime(n.ts))}</div><p>${esc(n.detail)}</p>
+    </article>`).join("") : "<p>Brak notatek.</p>";
+    $("audio-hint").textContent = d.audio_available ? "MP3 z katalogu nagrań — możesz odsłuchać." : "Odtwarzacz pojawi się, gdy źródłem będzie lokalny MP3 z katalogu nagrań.";
+    const player = $("radio-audio");
+    if (d.audio_available && player.getAttribute("src") !== "/media") player.setAttribute("src", "/media");
+    player.hidden = !d.audio_available;
+    $("audio-card").classList.toggle("playing", !player.paused && !player.ended);
+    updateEvents(d.events);
+    updateSegments(d.segments);
+  } catch (error) {
+    $("agent-status").textContent = "Brak połączenia z bazą agenta";
+    $("agent-decision").textContent = String(error);
+  }
+}
+updateSteps(__STAGE__, __ACTIVE__);
+const player = $("radio-audio");
+for (const event of ["play", "pause", "ended"]) {
+  player.addEventListener(event, () => $("audio-card").classList.toggle("playing", !player.paused && !player.ended));
+}
+setInterval(refreshDashboard, __INTERVAL__);
+</script>"""
+    script = (
+        script.replace(
+            "__STAGE__", json.dumps(data["progress"]["stage"], ensure_ascii=False)
+        )
+        .replace("__ACTIVE__", str(data["progress"]["active"]).lower())
+        .replace("__INTERVAL__", str(max(1000, refresh_s) * 1000))
+    )
+
     return f"""<!doctype html>
 <html lang="pl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Radio Agent — Dashboard</title>
 <style>
-body {{ font-family: system-ui,sans-serif; margin:0; background:#eef3f7; color:#17212b }}
-header {{ background:#12263a; color:white; padding:18px 24px }}
-main {{ max-width:1100px; margin:auto; padding:20px }}
+* {{ box-sizing:border-box }}
+:root {{ color-scheme:dark; font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:#080d12; color:#e7edf4 }}
+body {{ min-width:320px; min-height:100vh; margin:0; background:radial-gradient(ellipse at 18% -12%,#12342d 0,transparent 36%),radial-gradient(ellipse at 88% 0%,#17223a 0,transparent 32%),#080d12; color:#e7edf4 }}
+header {{ border-bottom:1px solid #ffffff12; background:#080d12c9; backdrop-filter:blur(18px); padding:22px max(24px,calc((100vw - 1560px)/2)) }}
+.header-inner {{ display:flex; align-items:center; gap:16px }}
+.brand-mark {{ display:grid; width:48px; height:48px; place-items:center; border:1px solid #39d6a033; border-radius:15px; background:linear-gradient(145deg,#13372e,#111c28); color:#6ee7b7; font-size:1.35rem; font-weight:800; box-shadow:0 8px 36px #10b98118 }}
+.eyebrow {{ margin:0 0 3px; color:#71d9b2; font-size:.7rem; font-weight:800; letter-spacing:.2em; text-transform:uppercase }}
+header h1 {{ margin:0; font-size:1.2rem; letter-spacing:.02em }}
+header small {{ display:block; margin-top:5px; color:#81909e }}
+main {{ max-width:1600px; margin:auto; padding:24px }}
 .grid {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }}
-.card {{ background:white; border-radius:10px; padding:14px; margin:10px 0; box-shadow:0 1px 4px #0001 }}
-.stat {{ text-align:center }} .top {{ display:flex; justify-content:space-between; gap:8px }}
-.meta {{ color:#5d6875; font-size:.9em; margin-top:5px }}
-.urgency {{ color:#9b1c31; font-weight:bold }}
-.warn {{ color:#9b6500 }} .ok {{ color:#1f7a46 }} .bad {{ color:#ad1d31 }}
-.columns {{ display:grid; grid-template-columns:1fr 1fr; gap:16px }}
-.audit {{ background:white; border-radius:10px; padding:12px 28px }}
-@media(max-width:760px) {{ .grid,.columns {{ grid-template-columns:1fr }} }}
-.workspace {{ display:grid; grid-template-columns:minmax(0,1.15fr) minmax(360px,.85fr); gap:16px; align-items:start }}
-.chat-panel {{ position:sticky; top:12px; background:white; border-radius:10px; padding:12px; box-shadow:0 1px 4px #0001 }}
-.chat-panel iframe {{ width:100%; height:calc(100vh - 145px); min-height:560px; border:1px solid #d5dee7; border-radius:8px; background:white }}
-.chat-panel .chat-link {{ display:block; margin-bottom:8px; color:#315f91 }}
+.card,.progress,.audio-box,.chat-panel {{ border:1px solid #ffffff12; border-radius:16px; background:linear-gradient(145deg,#121a23ed,#0d141ced); box-shadow:0 12px 36px #0003,inset 0 1px #ffffff08 }}
+.card {{ padding:16px; margin:10px 0 }}
+.stat {{ position:relative; overflow:hidden; min-height:108px; padding:18px 20px; text-align:left }}
+.stat::after {{ position:absolute; right:-28px; bottom:-50px; width:110px; height:110px; border:1px solid #34d39917; border-radius:50%; content:"" }}
+.stat b {{ display:block; color:#f4f8fb; font-size:1.8rem; line-height:1.1 }}
+.stat div {{ margin-top:9px; color:#95a3b1; font-size:.84rem }}
+.top {{ display:flex; justify-content:space-between; gap:8px }}
+.meta {{ margin-top:6px; color:#91a0ae; font-size:.84rem }}
+.urgency {{ color:#fda4af; font-size:.8rem; font-weight:750 }}
+.warn {{ color:#fbbf24 }} .ok {{ color:#6ee7b7 }} .bad {{ color:#fda4af }}
+.workspace {{ display:grid; grid-template-columns:minmax(0,1.15fr) minmax(360px,.85fr); gap:18px; align-items:start }}
+.chat-panel {{ position:sticky; top:12px; padding:14px }}
+.chat-panel iframe {{ width:100%; height:calc(100vh - 155px); min-height:560px; border:1px solid #ffffff16; border-radius:11px; background:#0b1118 }}
+.chat-panel .chat-link {{ display:flex; justify-content:space-between; margin:1px 2px 12px; color:#8ee8c2; font-size:.85rem; text-decoration:none }}
+.chat-panel .chat-link:hover {{ color:#c6ffe7 }}
 @media(max-width:980px) {{ .workspace {{ grid-template-columns:1fr }} .chat-panel {{ position:static }} .chat-panel iframe {{ height:720px }} }}
+.top-grid {{ display:grid; grid-template-columns:minmax(280px,.9fr) minmax(360px,1.1fr); gap:14px }}
+.progress,.audio-box {{ position:relative; overflow:hidden; min-height:206px; margin:0 0 14px; padding:20px }}
+.progress.is-active {{ border-color:#34d39944; box-shadow:0 0 40px #10b9810c,inset 0 1px #ffffff0a }}
+.progress-head {{ display:flex; align-items:center; gap:11px; font-size:1.02rem; font-weight:750 }}
+.dot {{ flex:0 0 auto; width:11px; height:11px; border-radius:50%; background:#667482 }}
+.dot.active {{ background:#4ade80; box-shadow:0 0 0 5px #4ade8022; animation:pulse 1.4s infinite }}
+.dot.done {{ background:#60a5fa; box-shadow:0 0 0 5px #60a5fa18 }}
+.progress p {{ line-height:1.55 }}
+.progress #agent-stage {{ color:#b9f4dc }}
+.steps {{ display:flex; flex-wrap:wrap; gap:7px; margin-top:16px }}
+.step {{ border:1px solid #ffffff10; border-radius:999px; background:#ffffff06; color:#8e9ba8; padding:6px 10px; font-size:.72rem }}
+.step.current {{ border-color:#34d39955; background:#10b9811c; color:#a7f3d0; font-weight:750 }}
+.step.past {{ border-color:#60a5fa30; background:#60a5fa0d; color:#9dbfe8 }}
+.audio-title {{ display:flex; align-items:center; justify-content:space-between; gap:10px }}
+.audio-title strong {{ font-size:.98rem }}
+.audio-tag {{ border:1px solid #ffffff16; border-radius:999px; color:#9ba9b7; padding:5px 9px; font-size:.67rem; letter-spacing:.1em }}
+.playing .audio-tag {{ border-color:#34d39955; color:#6ee7b7 }}
+.visualizer {{ display:flex; align-items:center; justify-content:center; gap:4px; height:72px; margin:8px 0 12px; overflow:hidden }}
+.visualizer span {{ width:5px; height:var(--bar-height,18px); border-radius:6px; background:linear-gradient(180deg,#34d399,#5279dd); opacity:.52; transform:scaleY(.38); transform-origin:center; transition:opacity .25s }}
+.visualizer span:nth-child(4n) {{ --bar-height:42px }} .visualizer span:nth-child(4n+1) {{ --bar-height:26px }} .visualizer span:nth-child(4n+2) {{ --bar-height:55px }} .visualizer span:nth-child(4n+3) {{ --bar-height:34px }}
+.playing .visualizer span {{ opacity:.95; animation:wave .8s ease-in-out infinite alternate }}
+.playing .visualizer span:nth-child(3n) {{ animation-delay:-.4s }} .playing .visualizer span:nth-child(4n) {{ animation-delay:-.2s }}
+.audio-box audio {{ width:100%; height:40px; margin-top:2px; accent-color:#34d399 }}
+.muted {{ color:#8e9ba8 }}
+.section-heading {{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:26px 0 10px }}
+h2 {{ margin:0; font-size:1.08rem; letter-spacing:.01em }}
+.count-chip {{ border:1px solid #ffffff12; border-radius:999px; color:#a8b5c1; padding:4px 9px; font-size:.72rem }}
+.event {{ border-left:2px solid #fb7185 }}
+.note {{ border-left:2px solid #60a5fa }}
+.transcript {{ border-left:2px solid #34d399 }}
+.event p,.note p,.transcript p {{ margin:10px 0 0; color:#d5dde5; line-height:1.65; white-space:pre-wrap }}
+.transcript-list {{ max-height:650px; overflow:auto; padding-right:4px; scrollbar-color:#32404e transparent; scrollbar-width:thin }}
+.transcript-list .card {{ background:#0e161e }}
+details {{ margin-top:22px; border:1px solid #ffffff12; border-radius:13px; background:#ffffff04; padding:14px 16px }}
+summary {{ color:#bcc8d3; cursor:pointer; font-weight:650 }}
+details h2 {{ margin-top:18px }}
+.audit {{ max-height:320px; overflow:auto; border:1px solid #ffffff0e; border-radius:10px; background:#080d12a8; padding:12px 12px 12px 38px; color:#c3ced8; font-size:.84rem }}
+.audit li {{ padding:5px 0; line-height:1.5 }}
+.audit code {{ color:#83c9ad }}
+.audit span {{ color:#82909d }}
+.integrity-line {{ margin:16px 2px 8px; color:#9ba8b5; font-size:.85rem }}
+.integrity-line b {{ color:#6ee7b7 }}
+@keyframes pulse {{ 50% {{ box-shadow:0 0 0 9px #4ade8010 }} }}
+@keyframes wave {{ to {{ transform:scaleY(1); filter:brightness(1.3) }} }}
+@media(max-width:760px) {{ main {{ padding:16px }} .grid {{ grid-template-columns:repeat(2,minmax(0,1fr)) }} .top-grid {{ grid-template-columns:1fr }} header {{ padding:18px 16px }} .progress,.audio-box {{ min-height:unset }} }}
+@media(max-width:460px) {{ .grid {{ grid-template-columns:1fr 1fr; gap:8px }} .stat {{ min-height:92px; padding:14px }} .stat b {{ font-size:1.55rem }} .step {{ font-size:.66rem }} }}
+@media(prefers-reduced-motion:reduce) {{ *,*::before,*::after {{ animation-duration:.01ms!important; animation-iteration-count:1!important; scroll-behavior:auto!important }} }}
 </style></head><body>
-<header><h1>Radio Agent — zdarzenia kryzysowe</h1><small>Ostatnia aktualizacja: {_esc(_time(data["generated_at"]))}</small></header>
+<header><div class="header-inner"><div class="brand-mark" aria-hidden="true">R</div><div><p class="eyebrow">Radio operations · live monitoring</p><h1>Radio Agent</h1><small>Panel nasłuchu i analizy zdarzeń · ostatnia aktualizacja: {_esc(_time(data["generated_at"]))}</small></div></div></header>
 <main>
-<section class="grid">
-<article class="card stat"><b>{counts["segments"]}</b><div>segmentów</div></article>
-<article class="card stat"><b>{counts["digests"]}</b><div>podsumowań</div></article>
-<article class="card stat"><b>{counts["events"]}</b><div>zdarzeń</div></article>
+<div class="top-grid">
+<section class="progress {"is-active" if data["progress"]["active"] else ""}" id="progress-card">
+<div class="progress-head"><span id="status-dot" class="dot {"active" if data["progress"]["active"] else "done" if data["progress"]["complete"] else ""}"></span>
+<span id="agent-status" aria-live="polite">{"Radio Agent pracuje" if data["progress"]["active"] else "Przetwarzanie MP3 zakończone" if data["progress"]["complete"] else "Oczekiwanie na pracę agenta"}</span></div>
+<p>Etap: <b id="agent-stage">{_esc(data["progress"]["stage"])}</b></p>
+<div class="steps" id="agent-steps"></div>
+<p class="meta" id="agent-decision">{_esc(data["progress"].get("decision", ""))}</p>
+<p class="meta">Źródło: <b id="radio-source">{_esc(data["source"])}</b></p>
 </section>
-<p>Notatki: <b>{counts["notes"]}</b> · raporty: <b>{counts["event_reports"]}</b> · audyt: <b class="{status_class}">{status}</b> ({integrity["total"]} wpisów)</p>
+<section class="audio-box" id="audio-card">
+<div class="audio-title"><strong>Odsłuch audycji / nagrania</strong><span class="audio-tag">AUDIO</span></div>
+<p class="meta" id="audio-hint">{"MP3 dostępne do odsłuchu." if data["audio_available"] else "Odtwarzacz pojawi się, gdy źródłem będzie lokalny MP3 z katalogu nagrań."}</p>
+<div class="visualizer" aria-hidden="true">{wave_bars}</div>
+<audio id="radio-audio" controls preload="none" {"src='/media'" if data["audio_available"] else "hidden"}></audio>
+</section>
+</div>
+<section class="grid">
+<article class="card stat"><b id="count-segments">{counts["segments"]}</b><div>segmentów</div></article>
+<article class="card stat"><b id="count-digests">{counts["digests"]}</b><div>podsumowań</div></article>
+<article class="card stat"><b id="count-events">{counts["events"]}</b><div>zdarzeń</div></article>
+<article class="card stat"><b id="count-notes">{counts["notes"]}</b><div>notatek</div></article>
+<article class="card stat"><b id="count-reports">{counts["event_reports"]}</b><div>raportów zdarzeń</div></article>
+<article class="card stat"><b id="count-audit">{integrity["total"]}</b><div>wpisów w audycie</div></article>
+</section>
+<p class="integrity-line">Integralność łańcucha audytu: <b id="audit-status" class="{status_class}">{status}</b></p>
 <div class="workspace">
 <div>
-<div class="columns"><section><h2>Zdarzenia</h2>{"".join(events) or "<p>Brak zdarzeń.</p>"}</section>
-<section><h2>Notatki</h2>{"".join(notes) or "<p>Brak notatek.</p>"}</section></div>
-<h2>Ostatni audyt</h2><ul class="audit">{"".join(audit) or "<li>Brak wpisów.</li>"}</ul>
+<div class="section-heading"><h2>Zdarzenia</h2><span class="count-chip" id="events-chip">{counts["events"]} zapisane</span></div><section id="events">{"".join(events) or "<p class='muted'>Brak zdarzeń.</p>"}</section>
+<div class="section-heading"><h2>Transkrypcja na żywo</h2><span class="count-chip" id="segments-chip">{counts["segments"]} segmentów</span></div><section class="transcript-list" id="segments">{"".join(segments) or "<p class='muted'>Czekam na pierwsze fragmenty audio…</p>"}</section>
+<details><summary>Notatki i dziennik audytu</summary>
+<h2>Notatki</h2><section id="notes">{"".join(notes) or "<p>Brak notatek.</p>"}</section>
+<h2>Ostatni audyt etapów</h2><ul class="audit" id="audit">{"".join(audit) or "<li>Brak wpisów.</li>"}</ul>
+</details>
 </div>
 <aside class="chat-panel">
 <a class="chat-link" href="http://localhost:3000" target="_blank" rel="noopener">Otwórz Chat UI w osobnej karcie ↗</a>
 <iframe src="http://localhost:3000" title="Agent Chat UI"></iframe>
 </aside>
 </div>
-</main></body></html>"""
+</main>
+{script}</body></html>"""
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
     db_path: Path
     refresh_s: int
 
+    def _send_media(self):
+        media = _media_file(self.db_path)
+        if media is None:
+            self.send_error(404, "Brak lokalnego pliku MP3 w katalogu nagrań")
+            return
+
+        size = media.stat().st_size
+        start, end = 0, size - 1
+        range_header = self.headers.get("Range")
+        if range_header:
+            try:
+                unit, value = range_header.split("=", 1)
+                if unit != "bytes":
+                    raise ValueError
+                first, last = value.split("-", 1)
+                if first:
+                    start = int(first)
+                    end = int(last) if last else size - 1
+                else:
+                    length = int(last)
+                    start = max(0, size - length)
+                if start > end or start >= size:
+                    raise ValueError
+                end = min(end, size - 1)
+            except ValueError:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.end_headers()
+                return
+
+        length = end - start + 1
+        self.send_response(206 if range_header else 200)
+        self.send_header(
+            "Content-Type",
+            mimetypes.guess_type(media.name)[0] or "application/octet-stream",
+        )
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if range_header:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.end_headers()
+        try:
+            with media.open("rb") as audio:
+                audio.seek(start)
+                remaining = length
+                while remaining:
+                    chunk = audio.read(min(64 * 1024, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except OSError:
+            return
+
     def do_GET(self):
         path = urlparse(self.path).path
+        if path == "/media":
+            self._send_media()
+            return
         if path == "/healthz":
             body = b"ok"
             self.send_response(200)

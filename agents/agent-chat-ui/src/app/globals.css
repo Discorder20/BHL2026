@@ -149,3 +149,780 @@
     box-shadow: inset 9px 0 6px -1px rgb(0 0 0 / 0.02);
   }
 }
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(
+      ellipse at 18% -12%,
+      rgb(16 185 129 / 0.12),
+      transparent 36%
+    ),
+    radial-gradient(ellipse at 88% 0%, rgb(99 102 241 / 0.12), transparent 32%),
+    #080d12;
+}
+
+.radio-app-shell {
+  min-height: 100vh;
+  color: #e7edf4;
+}
+
+.radio-app-header {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  background: rgb(8 13 18 / 0.84);
+  padding: 10px 24px;
+  backdrop-filter: blur(18px);
+}
+
+.radio-app-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.radio-brand-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgb(52 211 153 / 0.22);
+  border-radius: 14px;
+  background: linear-gradient(145deg, #13372e, #111c28);
+  color: #6ee7b7;
+  box-shadow: 0 8px 36px rgb(16 185 129 / 0.1);
+}
+
+.radio-app-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 3px;
+  color: #71d9b2;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.radio-app-brand h1 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+
+.radio-app-caption {
+  color: #8492a1;
+  font-size: 0.75rem;
+}
+
+.radio-app-grid {
+  display: grid;
+  width: min(1920px, 100%);
+  grid-template-columns: minmax(0, 1.28fr) minmax(400px, 0.9fr);
+  align-items: start;
+  gap: 18px;
+  margin: 0 auto;
+  padding: 18px;
+}
+
+.radio-monitor-column {
+  min-width: 0;
+}
+
+.radio-dashboard {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.radio-dashboard [data-slot="card"] {
+  border-color: rgb(255 255 255 / 0.09);
+  background: linear-gradient(
+    145deg,
+    rgb(18 26 35 / 0.96),
+    rgb(13 20 28 / 0.96)
+  );
+  color: #e7edf4;
+  box-shadow:
+    0 12px 36px rgb(0 0 0 / 0.2),
+    inset 0 1px rgb(255 255 255 / 0.03);
+}
+
+.radio-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 12px;
+}
+
+.radio-status-card,
+.radio-audio-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.radio-status-card.is-active {
+  border-color: rgb(52 211 153 / 0.32) !important;
+  box-shadow:
+    0 0 38px rgb(16 185 129 / 0.08),
+    inset 0 1px rgb(255 255 255 / 0.04) !important;
+}
+
+.radio-status-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #64748b;
+}
+
+.radio-status-dot.is-active {
+  background: #4ade80;
+  box-shadow: 0 0 0 5px rgb(74 222 128 / 0.12);
+  animation: radio-pulse 1.5s ease-in-out infinite;
+}
+
+.radio-status-dot.is-done {
+  background: #60a5fa;
+  box-shadow: 0 0 0 5px rgb(96 165 250 / 0.1);
+}
+
+.radio-stage-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.radio-stage {
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.03);
+  padding: 5px 8px;
+  color: #8895a3;
+  font-size: 0.65rem;
+}
+
+.radio-stage.is-current {
+  border-color: rgb(52 211 153 / 0.3);
+  background: rgb(16 185 129 / 0.11);
+  color: #a7f3d0;
+  font-weight: 700;
+}
+
+.radio-stage.is-past {
+  border-color: rgb(96 165 250 / 0.2);
+  background: rgb(96 165 250 / 0.06);
+  color: #9dbfe8;
+}
+
+.radio-audio-badge {
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 999px;
+  padding: 4px 8px;
+  color: #9ba9b7;
+  font-size: 0.61rem;
+  letter-spacing: 0.1em;
+}
+
+.radio-audio-badge.is-playing {
+  border-color: rgb(52 211 153 / 0.4);
+  color: #6ee7b7;
+}
+
+.radio-waveform {
+  display: flex;
+  height: 54px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 7px 0;
+  overflow: hidden;
+}
+
+.radio-waveform span {
+  width: 4px;
+  height: var(--wave-height, 18px);
+  flex: 0 0 auto;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #34d399, #5279dd);
+  opacity: 0.46;
+  transform: scaleY(0.35);
+  transition: opacity 0.2s;
+}
+
+.radio-waveform span:nth-child(4n) {
+  --wave-height: 40px;
+}
+
+.radio-waveform span:nth-child(4n + 1) {
+  --wave-height: 25px;
+}
+
+.radio-waveform span:nth-child(4n + 2) {
+  --wave-height: 51px;
+}
+
+.radio-waveform span:nth-child(4n + 3) {
+  --wave-height: 33px;
+}
+
+.radio-waveform.is-playing span {
+  opacity: 0.95;
+  animation: radio-wave 0.8s ease-in-out infinite alternate;
+}
+
+.radio-waveform.is-playing span:nth-child(3n) {
+  animation-delay: -0.4s;
+}
+
+.radio-waveform.is-playing span:nth-child(4n) {
+  animation-delay: -0.2s;
+}
+
+.radio-audio-player {
+  width: 100%;
+  height: 38px;
+  accent-color: #34d399;
+}
+
+.radio-audio-placeholder {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 8px;
+  color: #8996a4;
+  font-size: 0.75rem;
+}
+
+.radio-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.radio-stat-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.radio-stat-card::after {
+  position: absolute;
+  right: -32px;
+  bottom: -55px;
+  width: 105px;
+  height: 105px;
+  border: 1px solid rgb(52 211 153 / 0.08);
+  border-radius: 50%;
+  content: "";
+}
+
+.radio-integrity-card [data-slot="card-content"] {
+  min-height: 44px;
+}
+
+.radio-dynamic-screen {
+  min-width: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  padding-top: 14px;
+}
+
+.radio-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.radio-section-heading h2 {
+  margin: 0;
+  color: #f1f5f9;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.radio-section-heading h3 {
+  margin: 0;
+  color: #e2e8f0;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.radio-section-heading > span {
+  flex: 0 0 auto;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 999px;
+  padding: 4px 8px;
+  color: #9ba8b5;
+  font-size: 0.65rem;
+}
+
+.radio-curate-button {
+  height: 34px;
+  flex: 0 0 auto;
+  border-color: rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.04);
+  color: #d3dde6;
+  font-size: 0.7rem;
+}
+
+.radio-curate-button:hover,
+.radio-new-thread:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+
+.radio-block-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.radio-dynamic-block {
+  min-width: 0;
+}
+
+.radio-dynamic-card {
+  border-color: rgb(255 255 255 / 0.09);
+}
+
+.radio-hero-alert {
+  border-left: 3px solid #f59e0b !important;
+  background: linear-gradient(
+    115deg,
+    rgb(120 53 15 / 0.32),
+    rgb(18 26 35 / 0.96)
+  ) !important;
+}
+
+.radio-hero-alert.urgent {
+  border-color: rgb(251 113 133 / 0.5) !important;
+  border-left-color: #fb7185 !important;
+  background: linear-gradient(
+    115deg,
+    rgb(136 19 55 / 0.35),
+    rgb(18 26 35 / 0.96)
+  ) !important;
+}
+
+.radio-summary-card {
+  border-left: 2px solid #60a5fa !important;
+}
+
+.radio-highlight-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.radio-highlight-card {
+  border-left: 2px solid #34d399 !important;
+}
+
+.radio-item-tag {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: rgb(52 211 153 / 0.1);
+  padding: 3px 7px;
+  color: #9ee7c8;
+  font-size: 0.62rem;
+}
+
+.radio-live-label {
+  color: #6ee7b7 !important;
+}
+
+.radio-live-label::before {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #4ade80;
+  content: "";
+  vertical-align: 1px;
+}
+
+.radio-transcript-list {
+  display: flex;
+  max-height: 420px;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  padding-right: 3px;
+  scrollbar-color: #32404e transparent;
+  scrollbar-width: thin;
+}
+
+.radio-transcript-card {
+  border-left: 2px solid #34d399 !important;
+  background: rgb(9 15 21 / 0.7) !important;
+}
+
+.radio-quiet-card {
+  border-left: 2px solid #34d399 !important;
+  background: linear-gradient(
+    110deg,
+    rgb(16 185 129 / 0.06),
+    rgb(13 20 28 / 0.96)
+  ) !important;
+}
+
+.radio-suggested-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.radio-suggested-button {
+  height: auto;
+  min-height: 34px;
+  justify-content: flex-start;
+  white-space: normal;
+  border-color: rgb(52 211 153 / 0.17);
+  background: rgb(52 211 153 / 0.05);
+  padding: 7px 10px;
+  color: #b6e8d3;
+  font-size: 0.72rem;
+  text-align: left;
+}
+
+.radio-suggested-button:hover {
+  border-color: rgb(52 211 153 / 0.4);
+  background: rgb(52 211 153 / 0.1);
+  color: #eafff5;
+}
+
+.radio-empty-state {
+  border: 1px dashed rgb(255 255 255 / 0.12);
+  border-radius: 12px;
+  padding: 24px 16px;
+  color: #8795a3;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.radio-chat-panel {
+  position: sticky;
+  top: 86px;
+  display: flex;
+  min-width: 0;
+  height: calc(100vh - 104px);
+  min-height: 620px;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 18px;
+  background: linear-gradient(
+    150deg,
+    rgb(16 23 32 / 0.98),
+    rgb(10 15 21 / 0.98)
+  );
+  box-shadow: 0 18px 60px rgb(0 0 0 / 0.24);
+}
+
+.radio-chat-heading {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  padding: 10px 16px;
+}
+
+.radio-chat-heading h2 {
+  margin: 0;
+  color: #f1f5f9;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.radio-chat-status {
+  border: 1px solid rgb(52 211 153 / 0.2);
+  border-radius: 999px;
+  background: rgb(16 185 129 / 0.08);
+  padding: 4px 8px;
+  color: #8fe2bd;
+  font-size: 0.64rem;
+}
+
+.radio-assistant-chat {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.radio-chat-toolbar {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+  padding: 5px 12px;
+}
+
+.radio-new-thread {
+  height: 30px;
+  color: #94a3b8;
+  font-size: 0.68rem;
+}
+
+.radio-chat-messages {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding: 14px;
+  scrollbar-color: #32404e transparent;
+  scrollbar-width: thin;
+}
+
+.radio-chat-welcome {
+  display: flex;
+  max-width: 350px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  text-align: center;
+}
+
+.radio-chat-welcome-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgb(52 211 153 / 0.18);
+  border-radius: 14px;
+  background: rgb(16 185 129 / 0.08);
+  color: #7ee0b6;
+}
+
+.radio-chat-welcome h3 {
+  margin: 14px 0 5px;
+  color: #e2e8f0;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.radio-chat-welcome p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.76rem;
+  line-height: 1.6;
+}
+
+.radio-chat-example {
+  margin-top: 12px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.03);
+  padding: 8px 10px;
+  color: #a8b5c1;
+  font-size: 0.7rem;
+}
+
+.radio-chat-message {
+  max-width: 92%;
+  align-self: flex-start;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 13px 13px 13px 4px;
+  background: rgb(255 255 255 / 0.035);
+  padding: 10px 12px;
+  color: #dbe4ec;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.radio-chat-message.from-user {
+  align-self: flex-end;
+  border-color: rgb(52 211 153 / 0.14);
+  border-radius: 13px 13px 4px 13px;
+  background: linear-gradient(
+    145deg,
+    rgb(16 185 129 / 0.15),
+    rgb(16 185 129 / 0.07)
+  );
+  color: #e4fff3;
+}
+
+.radio-chat-message.from-tool {
+  max-width: 100%;
+  align-self: stretch;
+  background: rgb(96 165 250 / 0.045);
+  color: #b8c5d2;
+  font-size: 0.7rem;
+}
+
+.radio-message-role {
+  display: block;
+  margin-bottom: 4px;
+  color: #8ce0bb;
+  font-size: 0.62rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.radio-chat-message p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.radio-tool-details {
+  margin-top: 7px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  padding-top: 6px;
+  color: #a5b3c1;
+  font-size: 0.68rem;
+}
+
+.radio-tool-details summary {
+  cursor: pointer;
+}
+
+.radio-tool-call {
+  display: grid;
+  gap: 4px;
+  padding-top: 7px;
+}
+
+.radio-tool-call code {
+  overflow-wrap: anywhere;
+  color: #9ba9b7;
+}
+
+.radio-chat-thinking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  color: #8ee8c2;
+  font-size: 0.72rem;
+}
+
+.radio-chat-error {
+  margin: 0;
+  padding: 0 14px 8px;
+  color: #fda4af;
+  font-size: 0.7rem;
+}
+
+.radio-chat-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+  padding: 12px;
+}
+
+.radio-chat-form textarea {
+  min-height: 42px;
+  max-height: 140px;
+  resize: vertical;
+  border-color: rgb(255 255 255 / 0.11);
+  background: #0b1118;
+  color: #e2e8f0;
+  font-size: 0.76rem;
+}
+
+.radio-chat-form textarea::placeholder {
+  color: #748292;
+}
+
+.radio-chat-footnote {
+  margin: -5px 12px 10px;
+  color: #667585;
+  font-size: 0.6rem;
+}
+
+.radio-chat-loading {
+  display: grid;
+  min-height: 280px;
+  place-items: center;
+  color: #9aa8b6;
+  font-size: 0.82rem;
+}
+
+@keyframes radio-pulse {
+  50% {
+    box-shadow: 0 0 0 9px rgb(74 222 128 / 0.04);
+  }
+}
+
+@keyframes radio-wave {
+  to {
+    filter: brightness(1.3);
+    transform: scaleY(1);
+  }
+}
+
+@media (max-width: 1080px) {
+  .radio-app-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .radio-chat-panel {
+    position: static;
+    height: 720px;
+    min-height: 560px;
+  }
+}
+
+@media (max-width: 650px) {
+  .radio-app-header {
+    padding: 9px 14px;
+  }
+
+  .radio-app-caption {
+    display: none;
+  }
+
+  .radio-app-grid {
+    gap: 14px;
+    padding: 12px;
+  }
+
+  .radio-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .radio-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .radio-highlight-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

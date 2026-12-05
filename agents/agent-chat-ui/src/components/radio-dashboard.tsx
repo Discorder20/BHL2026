@@ -65,6 +65,11 @@ type DynamicScreen = {
   updated_at?: number;
 };
 
+type RadioRecording = {
+  name: string;
+  label: string;
+};
+
 type RadioDashboardData = {
   generated_at: number;
   events: RadioEvent[];
@@ -79,17 +84,23 @@ type RadioDashboardData = {
   source: string;
   audio_available: boolean;
   ui_screen: DynamicScreen | null;
+  listener?: {
+    active: boolean;
+    source: string;
+    started_at: number | null;
+    error: string | null;
+  };
 };
 
 const graphNodes = [
-  { id: "capture", label: "Odbiór audio", x: 20, y: 28, w: 108, h: 40 },
-  { id: "transcribe", label: "Transkrypcja", x: 158, y: 28, w: 115, h: 40 },
-  { id: "summarize", label: "Podsumowanie", x: 500, y: 105, w: 120, h: 40 },
-  { id: "save_notes", label: "Zapis notatek", x: 360, y: 105, w: 120, h: 40 },
-  { id: "save_events", label: "Zapis zdarzeń", x: 220, y: 105, w: 120, h: 40 },
-  { id: "curate_ui", label: "Wybór widoku", x: 80, y: 105, w: 120, h: 40 },
-  { id: "approve", label: "Zgoda operatora", x: 80, y: 185, w: 120, h: 40 },
-  { id: "speak", label: "Odczyt TTS", x: 245, y: 185, w: 120, h: 40 },
+  { id: "capture", label: "Odbiór audio", x: 138, y: 14, w: 74, h: 27 },
+  { id: "transcribe", label: "Transkrypcja", x: 112, y: 63, w: 126, h: 27 },
+  { id: "summarize", label: "Podsumowanie", x: 130, y: 147, w: 90, h: 27 },
+  { id: "save_notes", label: "Zapis notatek", x: 125, y: 185, w: 100, h: 27 },
+  { id: "save_events", label: "Zapis zdarzeń", x: 125, y: 223, w: 100, h: 27 },
+  { id: "curate_ui", label: "Wybór widoku", x: 125, y: 261, w: 100, h: 27 },
+  { id: "approve", label: "Zgoda operatora", x: 130, y: 299, w: 90, h: 27 },
+  { id: "speak", label: "Odczyt TTS", x: 138, y: 337, w: 74, h: 27 },
 ];
 
 const graphOrder = graphNodes.map(({ id }) => id);
@@ -154,7 +165,7 @@ function FlowGraph({
   return (
     <div className="radio-flow-graph">
       <svg
-        viewBox="0 0 680 260"
+        viewBox="0 0 350 485"
         role="img"
         aria-label="Graf LangGraph: odbiór audio, transkrypcja, warunek, podsumowanie, zapis notatek i zdarzeń, wybór widoku, zgoda, odczyt i powrót lub koniec."
       >
@@ -172,84 +183,84 @@ function FlowGraph({
         </defs>
         <g className="radio-flow-edges">
           <path
-            d="M128 48 H158"
+            d="M175 2 V14"
             markerEnd="url(#radio-arrow)"
           />
           <path
-            d="M273 48 H314"
+            d="M175 41 V63"
             markerEnd="url(#radio-arrow)"
           />
           <path
-            d="M350 28 V10 H74 V28"
+            d="M157 108 H48 V27 H138"
             markerEnd="url(#radio-arrow)"
           />
           <path
-            d="M386 48 H560 V105"
+            d="M175 126 V147"
             markerEnd="url(#radio-arrow)"
           />
           <path
-            d="M386 48 H660 V205 H645"
+            d="M193 108 H306 V463 H212"
             markerEnd="url(#radio-arrow)"
           />
           <path
-            d="M500 125 H480"
+            d="M175 174 V185"
             markerEnd="url(#radio-arrow)"
           />
           <path
-            d="M360 125 H340"
+            d="M175 212 V223"
             markerEnd="url(#radio-arrow)"
           />
           <path
-            d="M220 125 H200"
+            d="M175 250 V261"
             markerEnd="url(#radio-arrow)"
           />
           <path
-            d="M140 145 V185"
+            d="M175 288 V299"
             markerEnd="url(#radio-arrow)"
           />
           <path
-            d="M200 205 H245"
+            d="M175 326 V337"
             markerEnd="url(#radio-arrow)"
           />
           <path
-            d="M365 205 H397"
+            d="M175 364 V378"
             markerEnd="url(#radio-arrow)"
           />
           <path
-            d="M463 205 H545"
+            d="M193 396 H212 V463"
             markerEnd="url(#radio-arrow)"
           />
           <path
-            d="M430 227 V250 H74 V68"
+            d="M157 396 H32 V27 H138"
             markerEnd="url(#radio-arrow)"
           />
           <text
-            x="179"
-            y="7"
+            x="54"
+            y="103"
           >
             okno trwa
           </text>
           <text
-            x="406"
-            y="42"
+            x="184"
+            y="139"
           >
             interwał lub EOF + tekst
           </text>
           <text
-            x="485"
-            y="76"
+            x="225"
+            y="101"
           >
             EOF bez tekstu
           </text>
           <text
-            x="481"
-            y="198"
+            x="219"
+            y="388"
           >
             EOF
           </text>
           <text
-            x="265"
-            y="246"
+            x="39"
+            y="414"
           >
             źródło live · następna porcja
           </text>
@@ -295,34 +306,34 @@ function FlowGraph({
           complete={complete}
         />
         <g className="radio-flow-condition">
-          <polygon points="350,28 386,48 350,68 314,48" />
+          <polygon points="175,90 193,108 175,126 157,108" />
           <text
-            x="350"
-            y="51"
+            x="175"
+            y="111"
           >
             okno?
           </text>
         </g>
         <g className="radio-flow-condition">
-          <polygon points="430,183 463,205 430,227 397,205" />
+          <polygon points="175,378 193,396 175,414 157,396" />
           <text
-            x="430"
-            y="208"
+            x="175"
+            y="399"
           >
             EOF?
           </text>
         </g>
         <g className={`radio-flow-end${complete ? "is-done" : ""}`}>
           <rect
-            x="545"
-            y="185"
-            width="100"
-            height="40"
+            x="138"
+            y="450"
+            width="74"
+            height="27"
             rx="9"
           />
           <text
-            x="595"
-            y="209"
+            x="175"
+            y="468"
           >
             Koniec
           </text>
@@ -544,6 +555,10 @@ export function RadioDashboard({
   const [curateError, setCurateError] = useState<string | null>(null);
   const [isCurating, setIsCurating] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [recordings, setRecordings] = useState<RadioRecording[]>([]);
+  const [selectedRecording, setSelectedRecording] = useState("");
+  const [isControllingListener, setIsControllingListener] = useState(false);
+  const [listenerError, setListenerError] = useState<string | null>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -582,6 +597,39 @@ export function RadioDashboard({
     };
   }, []);
 
+  useEffect(() => {
+    let disposed = false;
+    const loadRecordings = async () => {
+      try {
+        const response = await fetch("/api/radio/sources", { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(
+            result.detail ?? result.error ?? `HTTP ${response.status}`,
+          );
+        }
+        if (!disposed) {
+          const available = result.recordings as RadioRecording[];
+          setRecordings(available);
+          setSelectedRecording((current) => current || available[0]?.name || "");
+        }
+      } catch (caught) {
+        if (!disposed) {
+          setListenerError(
+            caught instanceof Error
+              ? caught.message
+              : "Nie udało się pobrać lokalnych nagrań.",
+          );
+        }
+      }
+    };
+
+    void loadRecordings();
+    return () => {
+      disposed = true;
+    };
+  }, []);
+
   const curateUi = async () => {
     setIsCurating(true);
     setCurateError(null);
@@ -611,7 +659,47 @@ export function RadioDashboard({
     }
   };
 
+  const controlListener = async () => {
+    setIsControllingListener(true);
+    setListenerError(null);
+    const isActive = data?.listener?.active ?? false;
+    try {
+      const response = await fetch(
+        isActive ? "/api/radio/stop" : "/api/radio/start",
+        {
+          method: "POST",
+          ...(isActive
+            ? {}
+            : {
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ recording: selectedRecording }),
+              }),
+        },
+      );
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          result.detail ?? result.error ?? `HTTP ${response.status}`,
+        );
+      }
+      if (result.listener) {
+        setData((current) =>
+          current ? { ...current, listener: result.listener } : current,
+        );
+      }
+    } catch (caught) {
+      setListenerError(
+        caught instanceof Error
+          ? caught.message
+          : "Nie udało się zmienić stanu nasłuchu.",
+      );
+    } finally {
+      setIsControllingListener(false);
+    }
+  };
+
   const progress = data?.progress;
+  const listenerActive = data?.listener?.active ?? false;
   const importantEvents = (data?.events ?? []).filter(
     (event) => event.urgency >= 4,
   );
@@ -620,7 +708,7 @@ export function RadioDashboard({
   );
   const status = error
     ? "Brak połączenia z bazą"
-    : progress?.active
+    : listenerActive || progress?.active
       ? "Radio Agent pracuje"
       : progress?.complete
         ? "Plik przetworzony do końca"
@@ -673,9 +761,77 @@ export function RadioDashboard({
               <span className="font-medium text-emerald-200">
                 {progress?.active || progress?.complete
                   ? progress.stage
-                  : status}
+                  : listenerActive
+                    ? "Nasłuch uruchomiony"
+                    : status}
               </span>
             </p>
+            <div className="radio-listener-controls">
+              <label className="radio-recording-select">
+                <span>Nagranie lokalne</span>
+                <select
+                  value={selectedRecording}
+                  disabled={
+                    listenerActive ||
+                    isControllingListener ||
+                    recordings.length === 0
+                  }
+                  onChange={(event) => setSelectedRecording(event.target.value)}
+                >
+                  {recordings.length ? (
+                    recordings.map((recording) => (
+                      <option
+                        key={recording.name}
+                        value={recording.name}
+                      >
+                        {recording.label}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="">Brak lokalnych nagrań</option>
+                  )}
+                </select>
+              </label>
+              <div className="radio-listener-action">
+                <span className={listenerActive ? "is-active" : ""}>
+                  {listenerActive
+                    ? `Nasłuch trwa · ${data?.listener?.source ?? ""}`
+                    : "Nasłuch zatrzymany"}
+                </span>
+                <Button
+                  className={[
+                    "radio-listener-button",
+                    listenerActive && "is-active",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  variant="outline"
+                  disabled={
+                    isControllingListener ||
+                    (!listenerActive && !selectedRecording)
+                  }
+                  onClick={() => void controlListener()}
+                >
+                  <Radio
+                    className="size-4"
+                    aria-hidden="true"
+                  />
+                  {isControllingListener
+                    ? "Zmieniam…"
+                    : listenerActive
+                      ? "Zatrzymaj"
+                      : "Uruchom nasłuch"}
+                </Button>
+              </div>
+              {listenerError && (
+                <p className="radio-listener-error">{listenerError}</p>
+              )}
+              {data?.listener?.error && (
+                <p className="radio-listener-error">
+                  Błąd agenta: {data.listener.error}
+                </p>
+              )}
+            </div>
             <FlowGraph
               activeNode={progress?.active ? progress.node : null}
               complete={progress?.complete ?? false}

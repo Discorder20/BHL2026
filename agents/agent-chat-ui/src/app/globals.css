@@ -305,8 +305,8 @@ body {
 }
 
 .radio-flow-graph {
+  max-width: 380px;
   margin-top: 14px;
-  overflow-x: auto;
   border: 1px solid rgb(255 255 255 / 0.07);
   border-radius: 12px;
   background: rgb(5 10 15 / 0.48);
@@ -315,9 +315,9 @@ body {
 
 .radio-flow-graph svg {
   display: block;
-  width: 100%;
-  min-width: 560px;
+  width: min(100%, 340px);
   height: auto;
+  margin: 0 auto;
 }
 
 .radio-flow-edges {
@@ -431,6 +431,83 @@ body {
     border-color 0.2s ease,
     background 0.2s ease,
     color 0.2s ease;
+}
+
+.radio-listener-controls {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 4px;
+  border: 1px solid rgb(255 255 255 / 0.07);
+  border-radius: 10px;
+  background: rgb(5 10 15 / 0.34);
+  padding: 10px;
+}
+
+.radio-recording-select {
+  display: grid;
+  gap: 5px;
+  color: #8492a0;
+  font-size: 0.64rem;
+}
+
+.radio-recording-select select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 7px;
+  background: #0b1118;
+  padding: 7px 9px;
+  color: #dbe4ec;
+  font-size: 0.72rem;
+}
+
+.radio-recording-select select:disabled {
+  opacity: 0.6;
+}
+
+.radio-listener-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #8492a0;
+  font-size: 0.65rem;
+}
+
+.radio-listener-action > span.is-active {
+  color: #6ee7b7;
+}
+
+.radio-listener-button {
+  height: 32px;
+  flex: 0 0 auto;
+  border-color: rgb(52 211 153 / 0.28);
+  background: rgb(16 185 129 / 0.08);
+  color: #a7f3d0;
+  font-size: 0.68rem;
+}
+
+.radio-listener-button:hover {
+  background: rgb(16 185 129 / 0.15);
+  color: #d1fae5;
+}
+
+.radio-listener-button.is-active {
+  border-color: rgb(251 113 133 / 0.28);
+  background: rgb(244 63 94 / 0.08);
+  color: #fda4af;
+}
+
+.radio-listener-button.is-active:hover {
+  background: rgb(244 63 94 / 0.15);
+  color: #ffe4e6;
+}
+
+.radio-listener-error {
+  margin: 0;
+  color: #fda4af;
+  font-size: 0.66rem;
+  overflow-wrap: anywhere;
 }
 
 .radio-audio-badge {

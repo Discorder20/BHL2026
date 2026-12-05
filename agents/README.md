@@ -58,17 +58,17 @@ serwery, tworzy kopię istniejącego pliku i zapisuje też przykład konfiguracj
 uv run --project agents python agents/ui-agent/scripts/install_acp.py
 ```
 
-W JetBrains Air agent „Crisis Radio & UI Agent (BHL2026)” korzysta z istniejącego
-narzędzi UI, pamięci i danych radia. `deepagents-acp` jest zależnością projektu,
+W JetBrains Air agent „Crisis Radio & UI Agent (BHL2026)” korzysta z narzędzi UI,
+pamięci i danych radia. `deepagents-acp` jest zależnością projektu,
 a stdout serwera pozostaje zarezerwowany dla protokołu JSON-RPC.
 
 ## Docker Compose
 
-Z katalogu głównego repozytorium skopiuj przykładową konfigurację, jeśli jeszcze
-nie masz własnego `agents/.env`, uzupełnij klucze modelu i uruchom cały dashboard:
+Z katalogu głównego repozytorium skopiuj przykładową konfigurację tylko wtedy,
+gdy nie masz jeszcze `agents/.env`, uzupełnij klucze modelu i uruchom dashboard:
 
 ```bash
-cp agents/.env.example agents/.env
+test -f agents/.env || cp agents/.env.example agents/.env
 docker compose up --build
 ```
 
@@ -78,5 +78,10 @@ backend czatu na 2024 i frontend. Baza oraz nagrania są współdzielone z
 TTS jest domyślnie wyłączony, bo kontener nie ma wyjścia audio. Jeśli model/API
 działa na hoście, ustaw w `agents/.env` jego adres na
 `http://host.docker.internal:4000/v1` zamiast `localhost`.
+
+Compose uruchamia serwery API, ale nie rozpoczyna sam nasłuchu radia. Wystartuj
+graf `radio` z LangGraph Studio pod `http://localhost:2025` albo użyj ACP
+(`/start` w JetBrains Air). Serwer ACP działa poza Compose, bo JetBrains uruchamia
+go jako proces stdio.
 
 Zatrzymanie: `docker compose down`. Dane z bazy nie są usuwane.

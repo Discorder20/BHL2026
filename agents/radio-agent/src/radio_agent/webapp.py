@@ -4,17 +4,27 @@ import asyncio
 import json
 import mimetypes
 import sqlite3
+import sys
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
 from radio_agent.config import Settings
 from radio_agent.dashboard import _media_file, payload
+from radio_agent.graph import _production_deps, build_radio_graph
 from radio_agent.store import Store
 from radio_agent.ui_agent import build_ui_curator
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
+
+_RECORDING_SUFFIXES = {".mp3", ".wav", ".m4a", ".ogg"}
+_listener_lock = asyncio.Lock()
+_listener_task: asyncio.Task | None = None
+_listener_source = ""
+_listener_started: float | None = None
+_listener_error: str | None = None
 
 
 def _read_ui_state(db_path: Path) -> tuple[dict | None, dict]:
@@ -51,12 +61,140 @@ def _read_feed() -> dict:
     settings = Settings.from_env()
     data = payload(settings.db_path)
     screen, prefs = _read_ui_state(settings.db_path)
-    return {**data, "ui_screen": screen, "ui_prefs": prefs}
+    return {
+        **data,
+        "ui_screen": screen,
+        "ui_prefs": prefs,
+        "listener": _listener_status(),
+    }
+
+
+def _recordings_dir() -> Path:
+    return Path(__file__).resolve().parents[2] / "data" / "recordings"
+
+
+def _available_recordings(directory: Path | None = None) -> list[dict[str, str]]:
+    root = (directory or _recordings_dir()).resolve()
+    if not root.is_dir():
+        return []
+    recordings = []
+    for path in sorted(root.iterdir(), key=lambda item: item.name.casefold()):
+        if path.suffix.lower() not in _RECORDING_SUFFIXES or not path.is_file():
+            continue
+        try:
+            resolved = path.resolve()
+            resolved.relative_to(root)
+        except (OSError, ValueError):
+            continue
+        recordings.append({"name": path.name, "label": path.stem.replace("-", " ")})
+    return recordings
+
+
+def _resolve_recording(name: object) -> Path | None:
+    if not isinstance(name, str) or not name:
+        return None
+    for recording in _available_recordings():
+        if recording["name"] == name:
+            return _recordings_dir() / name
+    return None
+
+
+def _listener_status() -> dict:
+    task = _listener_task
+    active = task is not None and not task.done()
+    return {
+        "active": active,
+        "source": _listener_source,
+        "started_at": _listener_started,
+        "error": _listener_error,
+    }
+
+
+async def _run_listener(deps, graph) -> None:
+    global _listener_error
+    try:
+        await graph.ainvoke({})
+    except asyncio.CancelledError:
+        raise
+    except Exception as error:
+        _listener_error = f"{type(error).__name__}: {error}"
+        print(f"[radio] błąd grafu: {_listener_error}", file=sys.stderr)
+    finally:
+        close = getattr(deps.source, "close", None)
+        if close:
+            await close()
 
 
 async def radio_feed(_request: Request) -> JSONResponse:
     feed = await asyncio.to_thread(_read_feed)
     return JSONResponse(feed, headers={"Cache-Control": "no-store"})
+
+
+async def radio_sources(_request: Request) -> JSONResponse:
+    return JSONResponse(
+        {"recordings": _available_recordings()},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+async def radio_start(request: Request) -> JSONResponse:
+    global _listener_task, _listener_source, _listener_started, _listener_error
+    content_length = request.headers.get("content-length")
+    if content_length and int(content_length) > 4096:
+        return JSONResponse({"error": "Request body is too large"}, status_code=413)
+    try:
+        body = await request.json()
+    except ValueError:
+        return JSONResponse({"error": "Expected a JSON request body"}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "Expected a JSON object"}, status_code=400)
+    recording = _resolve_recording(body.get("recording"))
+    if recording is None:
+        return JSONResponse(
+            {"error": "Choose an available local recording"},
+            status_code=422,
+        )
+
+    async with _listener_lock:
+        if _listener_task is not None and not _listener_task.done():
+            return JSONResponse(
+                {"error": "Radio listening is already running"},
+                status_code=409,
+            )
+        try:
+            deps = await asyncio.to_thread(_production_deps, str(recording))
+            graph = build_radio_graph(deps)
+        except Exception as error:
+            detail = f"{type(error).__name__}: {error}"
+            print(f"[radio] nie udało się uruchomić nasłuchu: {detail}", file=sys.stderr)
+            return JSONResponse(
+                {"error": "Could not start radio listening", "detail": detail},
+                status_code=500,
+            )
+        _listener_source = recording.name
+        _listener_started = time.time()
+        _listener_error = None
+        _listener_task = asyncio.create_task(_run_listener(deps, graph))
+
+    return JSONResponse(
+        {"listener": _listener_status()},
+        status_code=202,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+async def radio_stop(_request: Request) -> JSONResponse:
+    global _listener_task
+    async with _listener_lock:
+        task = _listener_task
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            _listener_task = None
+    return JSONResponse(
+        {"listener": _listener_status()},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 async def curate_ui_endpoint(request: Request) -> JSONResponse:
@@ -156,6 +294,9 @@ async def radio_media(request: Request) -> Response:
 app = Starlette(
     routes=[
         Route("/radio/feed", radio_feed, methods=["GET"]),
+        Route("/radio/sources", radio_sources, methods=["GET"]),
+        Route("/radio/start", radio_start, methods=["POST"]),
+        Route("/radio/stop", radio_stop, methods=["POST"]),
         Route("/radio/ui/curate", curate_ui_endpoint, methods=["POST"]),
         Route("/radio/media", radio_media, methods=["GET"]),
     ]

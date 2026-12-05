@@ -5,10 +5,10 @@ from pathlib import Path
 from deepagents import create_deep_agent
 from deepagents.backends import FilesystemBackend
 
-from agent_app.models import model
 from agent_app.prompts import SYSTEM_PROMPT
 from agent_app.subagents import build_subagents
 from agent_app.tools import BASE_TOOLS
+from shared_models import model
 
 WORKSPACE = Path(__file__).resolve().parent / "workspace"
 

@@ -1,4 +1,4 @@
-"""Modele. Gdy ustawiono LLM_BASE_URL, idą przez proxy LiteLLM (API OpenAI)."""
+"""Shared model configuration for the agent projects."""
 
 import os
 from pathlib import Path
@@ -6,13 +6,13 @@ from pathlib import Path
 from dotenv import load_dotenv
 from langchain.chat_models import init_chat_model
 
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 
 def get_model(env_var: str = "MODEL", fallback_env: str | None = None):
     name = os.environ.get(env_var) or (fallback_env and os.environ.get(fallback_env))
     if not name:
-        raise RuntimeError(f"Ustaw {env_var} w .env")
+        raise RuntimeError(f"Ustaw {env_var} w agents/.env")
 
     base_url = os.environ.get("LLM_BASE_URL")
     if base_url:

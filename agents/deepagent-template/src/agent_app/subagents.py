@@ -1,6 +1,6 @@
 """Definicje subagentów. Subagent to dict; odziedziczone pola (np. model) można nadpisać."""
 
-from agent_app.models import model, strong_model
+from shared_models import model, strong_model
 from agent_app.prompts import RESEARCHER_PROMPT, REVIEWER_PROMPT
 from agent_app.tools.search import internet_search, search_enabled
 

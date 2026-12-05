@@ -1,15 +1,5 @@
-[build-system]
-requires = ["setuptools>=61"]
-build-backend = "setuptools.build_meta"
-
-[tool.setuptools.packages.find]
-where = ["src"]
-
-[tool.setuptools.package-data]
-agent_app = ["workspace/**/*"]
-
 [project]
-name = "agent-app"
+name = "agents"
 version = "0.1.0"
 requires-python = ">=3.11,<3.15"
 dependencies = [
@@ -23,6 +13,7 @@ dependencies = [
     "langgraph-cli[inmem]>=0.4.0",
     "langgraph-sdk",
     "langchain-openai>=1.8.7",
+    "langchain-mcp-adapters>=0.3.2",
 ]
 
 [project.optional-dependencies]
@@ -34,6 +25,9 @@ interpreter = ["langchain-quickjs"]
 
 [dependency-groups]
 dev = ["pytest", "ruff"]
+
+[tool.uv]
+package = false
 
 [tool.ruff]
 lint.select = ["E", "F", "I", "UP"]

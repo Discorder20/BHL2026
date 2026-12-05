@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "radio-security-agent": {
+      "command": "C:\\Users\\micha\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+      "args": [
+        "C:\\Users\\micha\\radio\\security_agent\\mcp_server.py"
+      ],
+      "env": {
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8",
+        "RADIO_PROJECT_DIR": "C:\\Users\\micha\\radio",
+        "OLLAMA_MODEL": "gemma4:e2b"
+      }
+    }
+  }
+}

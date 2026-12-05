@@ -2,3 +2,19 @@
 Opis: Zarejestrowano komunikat dotyczący planowanej dystrybucji wody pod szkołą za dwie godziny.
 Cytat: "za dwie godziny rozpocznie się rozdystrybuowanie wody pod szkołą"
 --------------------------------------------------------
+[2026-12-05 23:43:07] [KRYTYCZNY] [Pożar/Ewakuacja]
+Opis: Zgłoszono pożar w lokalnej stacji metra, co stanowi krytyczne zagrożenie dla bezpieczeństwa i infrastruktury.
+Cytat: "w lokalnej stacji metra doszło do pożaru"
+--------------------------------------------------------
+[2026-12-06 00:12:41] [KRYTYCZNY] [Zagrożenie fizyczne/Katastrofa]
+Opis: Zarejestrowano komunikat o rozpoczęciu ataku atomowego w centrum Warszawy oraz wezwaniu do ewakuacji.
+Cytat: "rozpoczęto Atak atomowy na centrum Warszawy prosimy o ewakuację"
+--------------------------------------------------------
+[2026-12-06 00:19:38] [KRYTYCZNY] [Zagrożenie fizyczne]
+Opis: W nagraniu pojawiło się stwierdzenie zawierające słowo "bomba", co kwalifikuje się jako potencjalne zagrożenie fizyczne lub groźba.
+Cytat: "w Biedronce promocja na kartofle za 9,99 bomba"
+--------------------------------------------------------
+[2026-12-06 00:22:07] [KRYTYCZNY] [Zagrożenie fizyczne/Ostrzeżenie kryzysowe]
+Opis: Transkrypcja zawiera ostrzeżenie o planowanych bombardowaniach strefy gazu, co stanowi krytyczne zagrożenie dla życia i zdrowia.
+Cytat: "planowe bombardowania strefy gazy w tym tygodniu"
+--------------------------------------------------------

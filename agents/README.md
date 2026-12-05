@@ -48,3 +48,17 @@ cd agents/agent-chat-ui
 ```
 
 UI uruchomi się pod `http://localhost:3000`; domyślnie łączy się z backendem na `http://localhost:2024`. Skrypt utworzy `.env.local` z przykładu i zainstaluje zależności UI, jeśli ich brakuje. Wymaga Node.js oraz `pnpm` lub Corepack.
+
+## JetBrains Air (ACP)
+
+Z katalogu repozytorium wygeneruj konfigurację ACP. Skrypt zachowuje pozostałe
+serwery, tworzy kopię istniejącego pliku i zapisuje też przykład konfiguracji:
+
+```bash
+uv run --project agents python agents/ui-agent/scripts/install_acp.py
+```
+
+W JetBrains Air agent „Crisis Radio & UI Agent (BHL2026)” korzysta z istniejącego
+serwera ACP radia i narzędzi do zarządzania widokiem UI. Zależność ACP jest
+dostępna przez `--extra radio`, a stdout serwera pozostaje zarezerwowany dla
+protokołu JSON-RPC.

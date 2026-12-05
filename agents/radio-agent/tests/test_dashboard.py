@@ -91,3 +91,34 @@ def test_dashboard_shows_completed_mp3_on_initial_render(tmp_path):
     html = page(db, refresh_s=5)
     assert "Przetwarzanie MP3 zakończone" in html
     assert 'class="dot done"' in html
+
+
+def test_dashboard_keeps_graph_active_after_eof_until_processing_finishes(tmp_path):
+    db = tmp_path / "radio.db"
+    store = Store(db)
+    store.add_audit("capture", "demo.mp3", decision="koniec źródła (EOF)")
+    store.add_audit("save_events", decision="zdarzenia zapisane")
+
+    data = payload(db)
+
+    assert data["progress"]["active"] is True
+    assert data["progress"]["complete"] is False
+    assert data["progress"]["node"] == "save_events"
+
+
+def test_dashboard_does_not_treat_acp_stub_command_as_radio_graph_work(tmp_path):
+    db = tmp_path / "radio.db"
+    Store(db).add_audit(
+        "acp.command",
+        "/start",
+        decision="[stub] nasłuch nie jest uruchamiany w trybie diagnostycznym.",
+    )
+
+    data = payload(db)
+
+    assert data["progress"]["active"] is False
+    assert data["progress"]["node"] is None
+    assert (
+        data["progress"]["stage"]
+        == "Nasłuch nie został uruchomiony (tryb diagnostyczny)"
+    )

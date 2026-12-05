@@ -113,15 +113,17 @@ def _progress(row: dict | None, source_eof: bool = False) -> dict:
         return {
             "active": False,
             "complete": False,
+            "node": None,
             "stage": "Brak danych o pracy agenta",
             "decision": "",
         }
     decision = str(row.get("decision") or "")
     node = row.get("node") or ""
-    if source_eof:
+    if source_eof and node in {"capture", "speak"}:
         return {
             "active": False,
             "complete": True,
+            "node": "end",
             "stage": "Plik został przetworzony do końca",
             "decision": decision,
         }
@@ -137,11 +139,30 @@ def _progress(row: dict | None, source_eof: bool = False) -> dict:
         "speak": "Odczyt podsumowania",
         "backup": "Tworzenie kopii zapasowej",
     }
+    graph_nodes = {
+        "capture",
+        "transcribe",
+        "summarize",
+        "save_notes",
+        "save_events",
+        "curate_ui",
+        "approve",
+        "speak",
+    }
     recent = time.time() - float(row.get("ts") or 0) <= 120
+    is_graph_node = node in graph_nodes
+    stage = stages.get(node)
+    if not stage:
+        stage = (
+            "Nasłuch nie został uruchomiony (tryb diagnostyczny)"
+            if "[stub] nasłuch nie jest uruchamiany" in decision
+            else "Oczekiwanie na nasłuch"
+        )
     return {
-        "active": recent,
+        "active": recent and is_graph_node,
         "complete": False,
-        "stage": stages.get(node, node or "Nieznany etap"),
+        "node": node if is_graph_node else None,
+        "stage": stage,
         "decision": decision,
         "ts": row.get("ts"),
     }

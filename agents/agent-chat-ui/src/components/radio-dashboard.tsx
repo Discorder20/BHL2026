@@ -3,12 +3,9 @@
 import {
   Activity,
   AudioLines,
-  FileAudio2,
   MessageSquareText,
   Radio,
-  ShieldCheck,
   TriangleAlert,
-  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -20,18 +17,20 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-type RadioCounts = {
-  segments: number;
-  digests: number;
-  notes: number;
-  events: number;
-  event_reports: number;
-};
-
 type TranscriptSegment = {
   id: number;
   ts: number;
   text: string;
+};
+
+type RadioEvent = {
+  id: number;
+  last_ts: number;
+  event_type: string;
+  location: string | null;
+  urgency: number;
+  description: string;
+  verified: boolean | number;
 };
 
 type UIItem = {
@@ -68,66 +67,268 @@ type DynamicScreen = {
 
 type RadioDashboardData = {
   generated_at: number;
-  counts: RadioCounts;
+  events: RadioEvent[];
   segments: TranscriptSegment[];
   progress: {
     active: boolean;
     complete: boolean;
+    node: string | null;
     stage: string;
     decision: string;
   };
   source: string;
   audio_available: boolean;
   ui_screen: DynamicScreen | null;
-  ui_prefs: { focus: string; hidden_kinds: string[] };
-  audit_integrity: {
-    ok: boolean;
-    total: number;
-    bad_id: number | null;
-  };
 };
 
-const stages = [
-  "Odbieranie audio",
-  "Transkrypcja audio",
-  "Analiza i podsumowanie",
-  "Zapisywanie podsumowania i notatek",
-  "Weryfikacja i aktualizacja zdarzeń",
-  "Odczyt podsumowania",
+const graphNodes = [
+  { id: "capture", label: "Odbiór audio", x: 20, y: 28, w: 108, h: 40 },
+  { id: "transcribe", label: "Transkrypcja", x: 158, y: 28, w: 115, h: 40 },
+  { id: "summarize", label: "Podsumowanie", x: 500, y: 105, w: 120, h: 40 },
+  { id: "save_notes", label: "Zapis notatek", x: 360, y: 105, w: 120, h: 40 },
+  { id: "save_events", label: "Zapis zdarzeń", x: 220, y: 105, w: 120, h: 40 },
+  { id: "curate_ui", label: "Wybór widoku", x: 80, y: 105, w: 120, h: 40 },
+  { id: "approve", label: "Zgoda operatora", x: 80, y: 185, w: 120, h: 40 },
+  { id: "speak", label: "Odczyt TTS", x: 245, y: 185, w: 120, h: 40 },
 ];
+
+const graphOrder = graphNodes.map(({ id }) => id);
+
+function FlowNode({
+  id,
+  activeNode,
+  complete,
+}: {
+  id: string;
+  activeNode: string | null;
+  complete: boolean;
+}) {
+  const node = graphNodes.find((item) => item.id === id);
+  if (!node) return null;
+  const current = activeNode === id;
+  const past =
+    complete ||
+    (activeNode !== null &&
+      graphOrder.indexOf(id) < graphOrder.indexOf(activeNode));
+  return (
+    <g
+      className={`radio-flow-node${current ? " is-current" : past ? " is-past" : ""}`}
+      aria-current={current ? "step" : undefined}
+    >
+      <rect
+        x={node.x}
+        y={node.y}
+        width={node.w}
+        height={node.h}
+        rx="9"
+      />
+      <circle
+        cx={node.x + 14}
+        cy={node.y + node.h / 2}
+        r="4"
+      />
+      <text
+        x={node.x + 25}
+        y={node.y + node.h / 2 + 4}
+      >
+        {node.label}
+      </text>
+      <title>{id}</title>
+    </g>
+  );
+}
+
+function FlowGraph({
+  activeNode,
+  complete,
+}: {
+  activeNode: string | null;
+  complete: boolean;
+}) {
+  return (
+    <div className="radio-flow-graph">
+      <svg
+        viewBox="0 0 680 260"
+        role="img"
+        aria-label="Graf LangGraph: odbiór audio, transkrypcja, warunek, podsumowanie, zapis notatek i zdarzeń, wybór widoku, zgoda, odczyt i powrót lub koniec."
+      >
+        <defs>
+          <marker
+            id="radio-arrow"
+            markerWidth="7"
+            markerHeight="7"
+            refX="5"
+            refY="3.5"
+            orient="auto"
+          >
+            <path d="M0 0 L6 3.5 L0 7" />
+          </marker>
+        </defs>
+        <g className="radio-flow-edges">
+          <path
+            d="M128 48 H158"
+            markerEnd="url(#radio-arrow)"
+          />
+          <path
+            d="M273 48 H314"
+            markerEnd="url(#radio-arrow)"
+          />
+          <path
+            d="M350 28 V10 H74 V28"
+            markerEnd="url(#radio-arrow)"
+          />
+          <path
+            d="M386 48 H560 V105"
+            markerEnd="url(#radio-arrow)"
+          />
+          <path
+            d="M500 125 H480"
+            markerEnd="url(#radio-arrow)"
+          />
+          <path
+            d="M360 125 H340"
+            markerEnd="url(#radio-arrow)"
+          />
+          <path
+            d="M220 125 H200"
+            markerEnd="url(#radio-arrow)"
+          />
+          <path
+            d="M140 145 V185"
+            markerEnd="url(#radio-arrow)"
+          />
+          <path
+            d="M200 205 H245"
+            markerEnd="url(#radio-arrow)"
+          />
+          <path
+            d="M365 205 H397"
+            markerEnd="url(#radio-arrow)"
+          />
+          <path
+            d="M463 205 H545"
+            markerEnd="url(#radio-arrow)"
+          />
+          <path
+            d="M430 227 V250 H74 V68"
+            markerEnd="url(#radio-arrow)"
+          />
+          <text
+            x="179"
+            y="7"
+          >
+            okno trwa
+          </text>
+          <text
+            x="406"
+            y="42"
+          >
+            interwał / EOF
+          </text>
+          <text
+            x="481"
+            y="198"
+          >
+            EOF
+          </text>
+          <text
+            x="265"
+            y="246"
+          >
+            źródło live · następna porcja
+          </text>
+        </g>
+        <FlowNode
+          id="capture"
+          activeNode={activeNode}
+          complete={complete}
+        />
+        <FlowNode
+          id="transcribe"
+          activeNode={activeNode}
+          complete={complete}
+        />
+        <FlowNode
+          id="summarize"
+          activeNode={activeNode}
+          complete={complete}
+        />
+        <FlowNode
+          id="save_notes"
+          activeNode={activeNode}
+          complete={complete}
+        />
+        <FlowNode
+          id="save_events"
+          activeNode={activeNode}
+          complete={complete}
+        />
+        <FlowNode
+          id="curate_ui"
+          activeNode={activeNode}
+          complete={complete}
+        />
+        <FlowNode
+          id="approve"
+          activeNode={activeNode}
+          complete={complete}
+        />
+        <FlowNode
+          id="speak"
+          activeNode={activeNode}
+          complete={complete}
+        />
+        <g className="radio-flow-condition">
+          <polygon points="350,28 386,48 350,68 314,48" />
+          <text
+            x="350"
+            y="51"
+          >
+            okno?
+          </text>
+        </g>
+        <g className="radio-flow-condition">
+          <polygon points="430,183 463,205 430,227 397,205" />
+          <text
+            x="430"
+            y="208"
+          >
+            EOF?
+          </text>
+        </g>
+        <g className={`radio-flow-end${complete ? "is-done" : ""}`}>
+          <rect
+            x="545"
+            y="185"
+            width="100"
+            height="40"
+            rx="9"
+          />
+          <text
+            x="595"
+            y="209"
+          >
+            Koniec
+          </text>
+        </g>
+      </svg>
+      <div className="radio-flow-legend">
+        <span>
+          <i className="is-current" /> aktywny węzeł
+        </span>
+        <span>
+          <i className="is-past" /> wykonany
+        </span>
+      </div>
+    </div>
+  );
+}
 
 function formatTime(timestamp: number): string {
   return new Intl.DateTimeFormat("pl-PL", {
     dateStyle: "short",
     timeStyle: "medium",
   }).format(new Date(timestamp * 1000));
-}
-
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-}: {
-  label: string;
-  value: number;
-  icon: LucideIcon;
-}) {
-  return (
-    <Card className="radio-stat-card">
-      <CardContent className="flex items-center justify-between gap-3 p-4">
-        <div>
-          <div className="text-2xl font-semibold text-white tabular-nums">
-            {value}
-          </div>
-          <div className="mt-1 text-xs text-slate-400">{label}</div>
-        </div>
-        <Icon
-          className="size-5 text-emerald-300/80"
-          aria-hidden="true"
-        />
-      </CardContent>
-    </Card>
-  );
 }
 
 function Waveform({ playing }: { playing: boolean }) {
@@ -393,22 +594,31 @@ export function RadioDashboard({
   };
 
   const progress = data?.progress;
-  const currentStage = progress ? stages.indexOf(progress.stage) : -1;
+  const importantEvents = (data?.events ?? []).filter(
+    (event) => event.urgency >= 4,
+  );
+  const hasCuratedAlert = data?.ui_screen?.blocks.some(
+    (block) => block.kind === "hero_alert",
+  );
   const status = error
     ? "Brak połączenia z bazą"
     : progress?.active
       ? "Radio Agent pracuje"
       : progress?.complete
-        ? "Plik przetworzony"
-        : data
-          ? "Oczekiwanie na pracę agenta"
-          : "Łączenie z agentem";
+        ? "Plik przetworzony do końca"
+        : progress?.stage.includes("diagnostyczny")
+          ? "Nasłuch nie został uruchomiony"
+          : data
+            ? "Oczekiwanie na uruchomienie nasłuchu"
+            : "Łączenie z agentem";
 
   return (
     <div className="radio-dashboard">
-      <div className="radio-overview-grid">
+      <div
+        className={`radio-overview-grid${data?.audio_available ? "" : " radio-overview-grid-single"}`}
+      >
         <Card
-          className={`radio-status-card${progress?.active ? "is-active" : ""}`}
+          className={`radio-status-card${progress?.active ? " is-active" : ""}`}
         >
           <CardHeader className="pb-2">
             <CardDescription className="radio-eyebrow">
@@ -420,7 +630,7 @@ export function RadioDashboard({
             </CardDescription>
             <CardTitle className="flex items-center gap-2 text-base text-white">
               <span
-                className={`radio-status-dot${progress?.active ? "is-active" : progress?.complete ? "is-done" : ""}`}
+                className={`radio-status-dot${progress?.active ? " is-active" : progress?.complete ? " is-done" : ""}`}
                 aria-hidden="true"
               />
               <span aria-live="polite">{status}</span>
@@ -428,70 +638,53 @@ export function RadioDashboard({
           </CardHeader>
           <CardContent>
             <p className="text-sm text-slate-400">
-              Etap:{" "}
+              {progress?.active || progress?.complete ? "Etap: " : "Stan: "}
               <span className="font-medium text-emerald-200">
-                {progress?.stage ?? "Odczytuję stan agenta…"}
+                {progress?.active || progress?.complete
+                  ? progress.stage
+                  : status}
               </span>
             </p>
-            <div
-              className="radio-stage-list"
-              aria-label="Etapy pracy agenta"
-            >
-              {stages.map((stage, index) => (
-                <span
-                  className={[
-                    "radio-stage",
-                    currentStage === index && progress?.active
-                      ? "is-current"
-                      : currentStage > index || progress?.complete
-                        ? "is-past"
-                        : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  key={stage}
-                >
-                  {stage}
-                </span>
-              ))}
-            </div>
-            <p className="mt-4 min-h-5 text-xs text-slate-500">
-              {error
-                ? `Nie można odczytać danych: ${error}`
-                : progress?.decision || " "}
-            </p>
-            <p className="mt-2 truncate text-xs text-slate-400">
-              Źródło:{" "}
-              <span className="text-slate-200">{data?.source ?? "—"}</span>
-            </p>
+            <FlowGraph
+              activeNode={progress?.active ? progress.node : null}
+              complete={progress?.complete ?? false}
+            />
+            {error && (
+              <p className="mt-3 text-xs text-rose-300">
+                Nie można odczytać danych: {error}
+              </p>
+            )}
+            {data?.source && (
+              <p className="mt-3 truncate text-xs text-slate-500">
+                Źródło: {data.source}
+              </p>
+            )}
           </CardContent>
         </Card>
 
-        <Card className="radio-audio-card">
-          <CardHeader className="pb-1">
-            <CardTitle className="flex items-center justify-between gap-3 text-sm text-white">
-              <span className="flex items-center gap-2">
-                <AudioLines
-                  className="size-4 text-emerald-300"
-                  aria-hidden="true"
-                />
-                Odsłuch audycji / nagrania
-              </span>
-              <span
-                className={`radio-audio-badge${playing ? "is-playing" : ""}`}
-              >
-                {playing ? "ODTWARZANIE" : "AUDIO"}
-              </span>
-            </CardTitle>
-            <CardDescription className="truncate text-xs text-slate-400">
-              {data?.audio_available
-                ? "Nagranie lokalne · możesz odsłuchać"
-                : "Odtwarzacz pojawi się dla MP3 z katalogu nagrań"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Waveform playing={playing} />
-            {data?.audio_available ? (
+        {data?.audio_available && (
+          <Card className="radio-audio-card">
+            <CardHeader className="pb-1">
+              <CardTitle className="flex items-center justify-between gap-3 text-sm text-white">
+                <span className="flex items-center gap-2">
+                  <AudioLines
+                    className="size-4 text-emerald-300"
+                    aria-hidden="true"
+                  />
+                  Odsłuch audycji / nagrania
+                </span>
+                <span
+                  className={`radio-audio-badge${playing ? " is-playing" : ""}`}
+                >
+                  {playing ? "ODTWARZANIE" : "AUDIO"}
+                </span>
+              </CardTitle>
+              <CardDescription className="truncate text-xs text-slate-400">
+                Nagranie lokalne · możesz odsłuchać
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Waveform playing={playing} />
               <audio
                 key={data.source}
                 className="radio-audio-player"
@@ -504,66 +697,10 @@ export function RadioDashboard({
               >
                 Twoja przeglądarka nie obsługuje odtwarzania audio.
               </audio>
-            ) : (
-              <div className="radio-audio-placeholder">
-                <FileAudio2
-                  className="size-4"
-                  aria-hidden="true"
-                />
-                Brak dostępnego nagrania
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
       </div>
-
-      <div className="radio-stats-grid">
-        <StatCard
-          label="Segmenty transkrypcji"
-          value={data?.counts.segments ?? 0}
-          icon={MessageSquareText}
-        />
-        <StatCard
-          label="Podsumowania"
-          value={data?.counts.digests ?? 0}
-          icon={FileAudio2}
-        />
-        <StatCard
-          label="Zdarzenia"
-          value={data?.counts.events ?? 0}
-          icon={TriangleAlert}
-        />
-        <StatCard
-          label="Notatki"
-          value={data?.counts.notes ?? 0}
-          icon={Radio}
-        />
-      </div>
-
-      <Card className="radio-integrity-card">
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3">
-          <span className="flex items-center gap-2 text-xs text-slate-400">
-            <ShieldCheck
-              className="size-4"
-              aria-hidden="true"
-            />
-            Integralność audytu
-          </span>
-          <span
-            className={
-              data?.audit_integrity.ok
-                ? "text-xs text-emerald-300"
-                : "text-xs text-rose-300"
-            }
-          >
-            {data
-              ? data.audit_integrity.ok
-                ? `OK · ${data.audit_integrity.total} wpisów`
-                : `Naruszenie od wpisu #${data.audit_integrity.bad_id}`
-              : "Oczekiwanie na dane"}
-          </span>
-        </CardContent>
-      </Card>
 
       <section
         className="radio-dynamic-screen"
@@ -572,19 +709,20 @@ export function RadioDashboard({
         <div className="radio-section-heading">
           <div>
             <h2>{data?.ui_screen?.headline ?? "Ekran radia"}</h2>
-            <p className="mt-1 max-w-2xl text-xs text-slate-500">
-              {data?.ui_screen?.rationale ??
-                "Kurator UI wybierze istotne informacje po pierwszej analizie audycji."}
-            </p>
+            {data?.ui_screen?.rationale && (
+              <p className="mt-1 max-w-2xl text-xs text-slate-500">
+                {data.ui_screen.rationale}
+              </p>
+            )}
           </div>
           <Button
             className="radio-curate-button"
             variant="outline"
-            disabled={isCurating || !!error}
+            disabled={isCurating || !!error || !data}
             onClick={() => void curateUi()}
           >
             <Activity
-              className={`size-4${isCurating ? "animate-pulse" : ""}`}
+              className={`size-4${isCurating ? " animate-pulse" : ""}`}
             />
             {isCurating ? "Układam ekran…" : "Odśwież ekran"}
           </Button>
@@ -594,9 +732,39 @@ export function RadioDashboard({
             Nie udało się odświeżyć ekranu: {curateError}
           </p>
         )}
-        {data?.ui_screen?.blocks.length ? (
+        {data &&
+        (data.ui_screen?.blocks.length || importantEvents.length > 0) ? (
           <div className="radio-block-list">
-            {data.ui_screen.blocks.map((block, index) => (
+            {!hasCuratedAlert &&
+              importantEvents.slice(0, 3).map((event) => (
+                <Card
+                  className={`radio-dynamic-card radio-hero-alert ${event.urgency === 5 ? "urgent" : "warning"}`}
+                  key={`event-${event.id}`}
+                >
+                  <CardContent className="p-5">
+                    <p className="radio-eyebrow">
+                      <TriangleAlert
+                        className="size-4"
+                        aria-hidden="true"
+                      />
+                      Pilne zdarzenie · ważność {event.urgency}/5
+                    </p>
+                    <h3 className="mt-2 text-lg font-semibold text-white">
+                      {event.event_type}
+                      {event.location ? ` · ${event.location}` : ""}
+                    </h3>
+                    <p className="mt-2 text-sm leading-6 text-slate-200">
+                      {event.description}
+                    </p>
+                    {!event.verified && (
+                      <p className="mt-2 text-xs text-amber-200">
+                        Niepotwierdzone w transkrypcji
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            {data.ui_screen?.blocks.map((block, index) => (
               <DynamicBlock
                 block={block}
                 segments={data.segments}
@@ -608,8 +776,8 @@ export function RadioDashboard({
         ) : (
           <p className="radio-empty-state">
             {error
-              ? "Ekran dynamiczny jest niedostępny."
-              : "Brak opublikowanych bloków. Widok uaktualni się po analizie radia."}
+              ? "Nie można pobrać ważnych informacji z radia."
+              : "Czekam na ważne informacje z audycji."}
           </p>
         )}
       </section>

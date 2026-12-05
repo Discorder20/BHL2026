@@ -34,6 +34,7 @@ def test_dashboard_payload_and_audit(tmp_path):
     data = payload(db)
     assert data["counts"]["segments"] == 1
     assert data["counts"]["digests"] == 1
+    assert data["last_summary"] == "Podsumowanie pożaru"
     assert data["counts"]["notes"] == 1
     assert data["counts"]["events"] == 1
     assert data["audit_integrity"]["ok"] is True
@@ -60,6 +61,7 @@ def test_dashboard_missing_database_is_safe(tmp_path):
         "event_reports": 0,
         "audit": 0,
     }
+    assert data["last_summary"] is None
     assert "Radio Agent" in page(tmp_path / "brak.db", refresh_s=5)
 
 

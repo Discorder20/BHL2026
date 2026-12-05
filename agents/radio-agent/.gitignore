@@ -1,5 +1,7 @@
 data/*.db
 data/backups/
+data/recordings/*
+!data/recordings/.gitkeep
 .langgraph_api/
 .pytest_cache/
 __pycache__/

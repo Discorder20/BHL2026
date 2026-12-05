@@ -1,6 +1,7 @@
 """HTTP API for the radio dashboard and dynamic UI curator."""
 
 import asyncio
+import dataclasses
 import json
 import mimetypes
 import sqlite3
@@ -9,10 +10,12 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from radio_agent.config import Settings
 from radio_agent.dashboard import _media_file, payload
 from radio_agent.graph import _production_deps, build_radio_graph
+from radio_agent.io import MicrophoneAudioSource
 from radio_agent.store import Store
 from radio_agent.ui_agent import build_ui_curator
 from starlette.applications import Starlette
@@ -26,6 +29,8 @@ _listener_task: asyncio.Task | None = None
 _listener_source = ""
 _listener_started: float | None = None
 _listener_error: str | None = None
+_microphone_source: MicrophoneAudioSource | None = None
+_listener_uses_microphone = False
 
 
 def _read_ui_state(db_path: Path) -> tuple[dict | None, dict]:
@@ -91,6 +96,20 @@ def _available_recordings(directory: Path | None = None) -> list[dict[str, str]]
     return recordings
 
 
+def _stream_host(url: str) -> str | None:
+    if not url or any(character.isspace() for character in url):
+        return None
+    try:
+        parsed = urlsplit(url)
+        host = parsed.hostname
+        parsed.port
+    except ValueError:
+        return None
+    if parsed.scheme not in {"http", "https", "rtmp", "icecast"} or not host:
+        return None
+    return host
+
+
 def _resolve_recording(name: object) -> Path | None:
     if not isinstance(name, str) or not name:
         return None
@@ -106,13 +125,14 @@ def _listener_status() -> dict:
     return {
         "active": active,
         "source": _listener_source,
+        "microphone": _listener_uses_microphone,
         "started_at": _listener_started,
         "error": _listener_error,
     }
 
 
 async def _run_listener(deps: Any, graph: Any) -> None:
-    global _listener_error
+    global _listener_error, _microphone_source
     try:
         await graph.ainvoke({})
     except asyncio.CancelledError:
@@ -128,6 +148,8 @@ async def _run_listener(deps: Any, graph: Any) -> None:
             except Exception as error:
                 _listener_error = f"{type(error).__name__}: {error}"
                 print(f"[radio] błąd zamykania źródła: {_listener_error}", file=sys.stderr)
+        if deps.source is _microphone_source:
+            _microphone_source = None
 
 
 async def radio_feed(_request: Request) -> JSONResponse:
@@ -136,14 +158,20 @@ async def radio_feed(_request: Request) -> JSONResponse:
 
 
 async def radio_sources(_request: Request) -> JSONResponse:
+    stream_host = _stream_host(Settings.from_env().radio_url)
     return JSONResponse(
-        {"recordings": _available_recordings()},
+        {
+            "recordings": _available_recordings(),
+            "stream_available": stream_host is not None,
+            "stream_label": f"Strumień · {stream_host}" if stream_host else None,
+        },
         headers={"Cache-Control": "no-store"},
     )
 
 
 async def radio_start(request: Request) -> JSONResponse:
     global _listener_task, _listener_source, _listener_started, _listener_error
+    global _microphone_source, _listener_uses_microphone
     content_length = request.headers.get("content-length")
     if content_length:
         try:
@@ -161,12 +189,35 @@ async def radio_start(request: Request) -> JSONResponse:
         return JSONResponse({"error": "Expected a JSON request body"}, status_code=400)
     if not isinstance(body, dict):
         return JSONResponse({"error": "Expected a JSON object"}, status_code=400)
-    recording = _resolve_recording(body.get("recording"))
-    if recording is None:
-        return JSONResponse(
-            {"error": "Choose an available local recording"},
-            status_code=422,
-        )
+    use_microphone = body.get("microphone") is True
+    if use_microphone:
+        mime_type = body.get("mime_type")
+        if not isinstance(mime_type, str) or not mime_type.startswith("audio/webm"):
+            return JSONResponse(
+                {"error": "Microphone must provide WebM audio"},
+                status_code=415,
+            )
+        source = "Mikrofon"
+        source_label = source
+    elif body.get("stream") is True:
+        source_url = Settings.from_env().radio_url
+        stream_host = _stream_host(source_url)
+        if stream_host is None:
+            return JSONResponse(
+                {"error": "Configure a valid stream URL in RADIO_URL"},
+                status_code=422,
+            )
+        source = source_url
+        source_label = f"Strumień · {stream_host}"
+    else:
+        recording = _resolve_recording(body.get("recording"))
+        if recording is None:
+            return JSONResponse(
+                {"error": "Choose a configured stream or available local recording"},
+                status_code=422,
+            )
+        source = str(recording)
+        source_label = recording.name
 
     async with _listener_lock:
         if _listener_task is not None and not _listener_task.done():
@@ -174,10 +225,23 @@ async def radio_start(request: Request) -> JSONResponse:
                 {"error": "Radio listening is already running"},
                 status_code=409,
             )
+        _microphone_source = None
         try:
-            deps = await asyncio.to_thread(_production_deps, str(recording))
+            deps = await asyncio.to_thread(_production_deps, source)
+            if use_microphone:
+                _microphone_source = MicrophoneAudioSource(
+                    deps.settings.chunk_seconds
+                )
+                await _microphone_source.start()
+                deps.source = _microphone_source
+                deps.settings = dataclasses.replace(
+                    deps.settings, radio_url="Mikrofon"
+                )
             graph = build_radio_graph(deps)
         except Exception as error:
+            if use_microphone and _microphone_source is not None:
+                await _microphone_source.close()
+                _microphone_source = None
             detail = f"{type(error).__name__}: {error}"
             print(
                 f"[radio] nie udało się uruchomić nasłuchu: {detail}",
@@ -187,7 +251,8 @@ async def radio_start(request: Request) -> JSONResponse:
                 {"error": "Could not start radio listening", "detail": detail},
                 status_code=500,
             )
-        _listener_source = recording.name
+        _listener_source = source_label
+        _listener_uses_microphone = use_microphone
         _listener_started = time.time()
         _listener_error = None
         _listener_task = asyncio.create_task(_run_listener(deps, graph))
@@ -199,14 +264,71 @@ async def radio_start(request: Request) -> JSONResponse:
     )
 
 
+async def radio_audio(request: Request) -> Response:
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            chunk_length = int(content_length)
+        except ValueError:
+            return JSONResponse({"error": "Invalid content length"}, status_code=400)
+        if chunk_length < 0:
+            return JSONResponse({"error": "Invalid content length"}, status_code=400)
+        if chunk_length > 1_048_576:
+            return JSONResponse({"error": "Audio chunk is too large"}, status_code=413)
+    if not request.headers.get("content-type", "").lower().startswith("audio/webm"):
+        return JSONResponse({"error": "Expected WebM audio"}, status_code=415)
+    chunk = await request.body()
+    if len(chunk) > 1_048_576:
+        return JSONResponse({"error": "Audio chunk is too large"}, status_code=413)
+    if not chunk:
+        return Response(status_code=204)
+    async with _listener_lock:
+        source = _microphone_source
+        if (
+            source is None
+            or _listener_task is None
+            or _listener_task.done()
+        ):
+            return JSONResponse(
+                {"error": "Microphone listening is not running"}, status_code=409
+            )
+        try:
+            await source.feed(chunk)
+        except Exception as error:
+            detail = f"{type(error).__name__}: {error}"
+            print(f"[radio] nie przyjęto audio z mikrofonu: {detail}", file=sys.stderr)
+            return JSONResponse(
+                {"error": "Could not accept microphone audio", "detail": detail},
+                status_code=500,
+            )
+    return Response(status_code=204)
+
+
 async def radio_stop(_request: Request) -> JSONResponse:
-    global _listener_task
+    global _listener_task, _microphone_source
+    microphone_source = None
+    task = None
     async with _listener_lock:
         task = _listener_task
         if task is not None and not task.done():
+            microphone_source = _microphone_source
+            if microphone_source is not None:
+                await microphone_source.finish()
+            else:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                _listener_task = None
+    if microphone_source is not None and task is not None:
+        try:
+            await asyncio.wait_for(asyncio.shield(task), timeout=120)
+        except TimeoutError:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-            _listener_task = None
+        async with _listener_lock:
+            if _listener_task is task:
+                _listener_task = None
+            if _microphone_source is microphone_source:
+                _microphone_source = None
     return JSONResponse(
         {"listener": _listener_status()},
         headers={"Cache-Control": "no-store"},
@@ -312,6 +434,7 @@ app = Starlette(
         Route("/radio/feed", radio_feed, methods=["GET"]),
         Route("/radio/sources", radio_sources, methods=["GET"]),
         Route("/radio/start", radio_start, methods=["POST"]),
+        Route("/radio/audio", radio_audio, methods=["POST"]),
         Route("/radio/stop", radio_stop, methods=["POST"]),
         Route("/radio/ui/curate", curate_ui_endpoint, methods=["POST"]),
         Route("/radio/media", radio_media, methods=["GET"]),

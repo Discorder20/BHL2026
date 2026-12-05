@@ -3,11 +3,11 @@
 import {
   Activity,
   AudioLines,
-  MessageSquareText,
+  PanelsTopLeft,
   Radio,
   TriangleAlert,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -17,7 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-type TranscriptSegment = {
+export type TranscriptSegment = {
   id: number;
   ts: number;
   text: string;
@@ -41,7 +41,7 @@ type UIItem = {
   ask_prompt?: string;
 };
 
-type UIBlock = {
+export type UIBlock = {
   kind:
     | "hero_alert"
     | "summary_brief"
@@ -70,6 +70,34 @@ type RadioRecording = {
   label: string;
 };
 
+const CONFIGURED_STREAM_SOURCE = "__configured_stream__";
+const MICROPHONE_SOURCE = "__microphone__";
+
+type MicrophoneSession = {
+  stream: MediaStream;
+  recorder: MediaRecorder;
+  pendingUploads: Promise<void>;
+  uploadError: string | null;
+};
+
+async function stopMicrophoneCapture(
+  session: MicrophoneSession,
+): Promise<void> {
+  try {
+    if (session.recorder.state !== "inactive") {
+      await new Promise<void>((resolve) => {
+        session.recorder.addEventListener("stop", () => resolve(), {
+          once: true,
+        });
+        session.recorder.stop();
+      });
+    }
+    await session.pendingUploads;
+  } finally {
+    session.stream.getTracks().forEach((track) => track.stop());
+  }
+}
+
 type RadioDashboardData = {
   generated_at: number;
   events: RadioEvent[];
@@ -87,40 +115,46 @@ type RadioDashboardData = {
   listener?: {
     active: boolean;
     source: string;
+    microphone?: boolean;
     started_at: number | null;
     error: string | null;
   };
 };
 
 const graphNodes = [
-  { id: "capture", label: "Odbiór audio", x: 138, y: 14, w: 74, h: 27 },
-  { id: "transcribe", label: "Transkrypcja", x: 112, y: 63, w: 126, h: 27 },
-  { id: "summarize", label: "Podsumowanie", x: 130, y: 147, w: 90, h: 27 },
-  { id: "save_notes", label: "Zapis notatek", x: 125, y: 185, w: 100, h: 27 },
-  { id: "save_events", label: "Zapis zdarzeń", x: 125, y: 223, w: 100, h: 27 },
-  { id: "curate_ui", label: "Wybór widoku", x: 125, y: 261, w: 100, h: 27 },
-  { id: "approve", label: "Zgoda operatora", x: 130, y: 299, w: 90, h: 27 },
-  { id: "speak", label: "Odczyt TTS", x: 138, y: 337, w: 74, h: 27 },
+  { id: "capture", label: "Odbiór strumienia", x: 75, y: 15, w: 210, h: 34 },
+  { id: "transcribe", label: "Transkrypcja", x: 75, y: 72, w: 210, h: 34 },
+  { id: "analyze", label: "Analiza i zapis", x: 75, y: 135, w: 210, h: 34 },
+  { id: "publish", label: "Widok i komunikaty", x: 75, y: 198, w: 210, h: 34 },
 ];
 
 const graphOrder = graphNodes.map(({ id }) => id);
+const graphPhaseByNode: Record<string, string> = {
+  capture: "capture",
+  transcribe: "transcribe",
+  summarize: "analyze",
+  save_notes: "analyze",
+  save_events: "analyze",
+  curate_ui: "publish",
+  approve: "publish",
+  speak: "publish",
+};
 
 function FlowNode({
   id,
-  activeNode,
+  activePhase,
   complete,
 }: {
   id: string;
-  activeNode: string | null;
+  activePhase: string | null;
   complete: boolean;
 }) {
   const node = graphNodes.find((item) => item.id === id);
   if (!node) return null;
-  const current = activeNode === id;
+  const current = activePhase === id;
+  const activeIndex = activePhase ? graphOrder.indexOf(activePhase) : -1;
   const past =
-    complete ||
-    (activeNode !== null &&
-      graphOrder.indexOf(id) < graphOrder.indexOf(activeNode));
+    complete || (activeIndex >= 0 && graphOrder.indexOf(id) < activeIndex);
   return (
     <g
       className={[
@@ -162,184 +196,62 @@ function FlowGraph({
   activeNode: string | null;
   complete: boolean;
 }) {
+  const activePhase = activeNode
+    ? (graphPhaseByNode[activeNode] ?? null)
+    : null;
+
   return (
     <div className="radio-flow-graph">
       <svg
-        viewBox="0 0 430 400"
+        viewBox="0 0 400 250"
         role="img"
-        aria-label="Graf LangGraph: odbiór audio, transkrypcja, warunek, podsumowanie, zapis notatek i zdarzeń, wybór widoku, zgoda, odczyt i powrót lub koniec."
+        aria-label="Graf procesu: odbiór strumienia, transkrypcja, analiza i zapis, widok i komunikaty."
       >
-        <g transform="translate(40 0) scale(1 0.8)">
-          <defs>
-            <marker
-              id="radio-arrow"
-              markerWidth="7"
-              markerHeight="7"
-              refX="5"
-              refY="3.5"
-              orient="auto"
-            >
-              <path d="M0 0 L6 3.5 L0 7" />
-            </marker>
-          </defs>
-          <g className="radio-flow-edges">
-            <path
-              d="M175 2 V14"
-              markerEnd="url(#radio-arrow)"
-            />
-            <path
-              d="M175 41 V63"
-              markerEnd="url(#radio-arrow)"
-            />
-            <path
-              d="M157 108 H48 V27 H138"
-              markerEnd="url(#radio-arrow)"
-            />
-            <path
-              d="M175 126 V147"
-              markerEnd="url(#radio-arrow)"
-            />
-            <path
-              d="M193 108 H306 V463 H212"
-              markerEnd="url(#radio-arrow)"
-            />
-            <path
-              d="M175 174 V185"
-              markerEnd="url(#radio-arrow)"
-            />
-            <path
-              d="M175 212 V223"
-              markerEnd="url(#radio-arrow)"
-            />
-            <path
-              d="M175 250 V261"
-              markerEnd="url(#radio-arrow)"
-            />
-            <path
-              d="M175 288 V299"
-              markerEnd="url(#radio-arrow)"
-            />
-            <path
-              d="M175 326 V337"
-              markerEnd="url(#radio-arrow)"
-            />
-            <path
-              d="M175 364 V378"
-              markerEnd="url(#radio-arrow)"
-            />
-            <path
-              d="M193 396 H212 V463"
-              markerEnd="url(#radio-arrow)"
-            />
-            <path
-              d="M157 396 H32 V27 H138"
-              markerEnd="url(#radio-arrow)"
-            />
-            <text
-              x="54"
-              y="103"
-            >
-              okno trwa
-            </text>
-            <text
-              x="184"
-              y="139"
-            >
-              interwał lub EOF + tekst
-            </text>
-            <text
-              x="225"
-              y="101"
-            >
-              EOF bez tekstu
-            </text>
-            <text
-              x="219"
-              y="388"
-            >
-              EOF
-            </text>
-            <text
-              x="39"
-              y="414"
-            >
-              źródło live · następna porcja
-            </text>
-          </g>
-          <FlowNode
-            id="capture"
-            activeNode={activeNode}
-            complete={complete}
+        <defs>
+          <marker
+            id="radio-arrow"
+            markerWidth="7"
+            markerHeight="7"
+            refX="5"
+            refY="3.5"
+            orient="auto"
+          >
+            <path d="M0 0 L6 3.5 L0 7" />
+          </marker>
+        </defs>
+        <g className="radio-flow-edges">
+          <path
+            d="M180 49 V70"
+            markerEnd="url(#radio-arrow)"
           />
-          <FlowNode
-            id="transcribe"
-            activeNode={activeNode}
-            complete={complete}
+          <path
+            d="M180 106 V133"
+            markerEnd="url(#radio-arrow)"
           />
-          <FlowNode
-            id="summarize"
-            activeNode={activeNode}
-            complete={complete}
+          <path
+            d="M180 169 V196"
+            markerEnd="url(#radio-arrow)"
           />
-          <FlowNode
-            id="save_notes"
-            activeNode={activeNode}
-            complete={complete}
+          <path
+            d="M285 215 H340 V32 H288"
+            markerEnd="url(#radio-arrow)"
           />
-          <FlowNode
-            id="save_events"
-            activeNode={activeNode}
-            complete={complete}
-          />
-          <FlowNode
-            id="curate_ui"
-            activeNode={activeNode}
-            complete={complete}
-          />
-          <FlowNode
-            id="approve"
-            activeNode={activeNode}
-            complete={complete}
-          />
-          <FlowNode
-            id="speak"
-            activeNode={activeNode}
-            complete={complete}
-          />
-          <g className="radio-flow-condition">
-            <polygon points="175,90 193,108 175,126 157,108" />
-            <text
-              x="175"
-              y="111"
-            >
-              okno?
-            </text>
-          </g>
-          <g className="radio-flow-condition">
-            <polygon points="175,378 193,396 175,414 157,396" />
-            <text
-              x="175"
-              y="399"
-            >
-              EOF?
-            </text>
-          </g>
-          <g className={`radio-flow-end${complete ? " is-done" : ""}`}>
-            <rect
-              x="138"
-              y="450"
-              width="74"
-              height="27"
-              rx="9"
-            />
-            <text
-              x="175"
-              y="468"
-            >
-              Koniec
-            </text>
-          </g>
+          <text
+            x="354"
+            y="130"
+            transform="rotate(90 354 130)"
+          >
+            kolejna porcja
+          </text>
         </g>
+        {graphNodes.map((node) => (
+          <FlowNode
+            key={node.id}
+            id={node.id}
+            activePhase={activePhase}
+            complete={complete}
+          />
+        ))}
       </svg>
       <div className="radio-flow-legend">
         <span>
@@ -375,7 +287,7 @@ function Waveform({ playing }: { playing: boolean }) {
   );
 }
 
-function DynamicBlock({
+export function DynamicBlock({
   block,
   segments,
   onSuggestedPrompt,
@@ -456,7 +368,7 @@ function DynamicBlock({
                       variant="ghost"
                       onClick={() => onSuggestedPrompt(item.ask_prompt!)}
                     >
-                      Zapytaj asystenta
+                      Zmień widok
                     </Button>
                   )}
                 </CardContent>
@@ -504,7 +416,7 @@ function DynamicBlock({
       return (
         <section className="radio-dynamic-block">
           <div className="radio-section-heading">
-            <h3>{block.title || "Możesz zapytać"}</h3>
+            <h3>{block.title || "Zmień widok"}</h3>
           </div>
           <div className="radio-suggested-actions">
             {(block.prompts ?? []).map((prompt) => (
@@ -514,7 +426,7 @@ function DynamicBlock({
                 variant="outline"
                 onClick={() => onSuggestedPrompt(prompt)}
               >
-                <MessageSquareText
+                <PanelsTopLeft
                   className="size-4"
                   aria-hidden="true"
                 />
@@ -558,9 +470,14 @@ export function RadioDashboard({
   const [isCurating, setIsCurating] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [recordings, setRecordings] = useState<RadioRecording[]>([]);
-  const [selectedRecording, setSelectedRecording] = useState("");
+  const [streamAvailable, setStreamAvailable] = useState(false);
+  const [streamLabel, setStreamLabel] = useState("Strumień z RADIO_URL");
+  const [selectedSource, setSelectedSource] = useState("");
   const [isControllingListener, setIsControllingListener] = useState(false);
   const [listenerError, setListenerError] = useState<string | null>(null);
+  const microphoneSession = useRef<MicrophoneSession | null>(null);
+  const shouldReleaseMicrophone =
+    !!data?.listener && !data.listener.active && !!data.listener.microphone;
 
   useEffect(() => {
     let disposed = false;
@@ -614,9 +531,18 @@ export function RadioDashboard({
         }
         if (!disposed) {
           const available = result.recordings as RadioRecording[];
+          const hasStream = result.stream_available === true;
           setRecordings(available);
-          setSelectedRecording(
-            (current) => current || available[0]?.name || "",
+          setStreamAvailable(hasStream);
+          if (typeof result.stream_label === "string") {
+            setStreamLabel(result.stream_label);
+          }
+          setSelectedSource(
+            (current) =>
+              current ||
+              (hasStream
+                ? CONFIGURED_STREAM_SOURCE
+                : available[0]?.name || MICROPHONE_SOURCE),
           );
         }
       } catch (caught) {
@@ -624,7 +550,7 @@ export function RadioDashboard({
           setListenerError(
             caught instanceof Error
               ? caught.message
-              : "Nie udało się pobrać lokalnych nagrań.",
+              : "Nie udało się pobrać dostępnych źródeł radia.",
           );
         }
       }
@@ -635,6 +561,42 @@ export function RadioDashboard({
       disposed = true;
     };
   }, []);
+
+  useEffect(
+    () => () => {
+      const session = microphoneSession.current;
+      if (!session) return;
+      microphoneSession.current = null;
+      void (async () => {
+        let captureError: unknown;
+        try {
+          await stopMicrophoneCapture(session);
+        } catch (caught) {
+          captureError = caught;
+        }
+        const response = await fetch("/api/radio/stop", { method: "POST" });
+        if (!response.ok) {
+          throw new Error(
+            `Nie udało się zatrzymać nasłuchu (${response.status})`,
+          );
+        }
+        if (captureError) throw captureError;
+      })().catch((caught: unknown) => {
+        console.error("Błąd podczas zamykania nasłuchu mikrofonowego:", caught);
+      });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!shouldReleaseMicrophone) return;
+    const session = microphoneSession.current;
+    if (!session) return;
+    microphoneSession.current = null;
+    void stopMicrophoneCapture(session).catch((caught: unknown) => {
+      console.error("Błąd podczas zamykania mikrofonu:", caught);
+    });
+  }, [shouldReleaseMicrophone]);
 
   const curateUi = async () => {
     setIsCurating(true);
@@ -670,6 +632,130 @@ export function RadioDashboard({
     setListenerError(null);
     const isActive = data?.listener?.active ?? false;
     try {
+      if (isActive && data?.listener?.microphone) {
+        const session = microphoneSession.current;
+        microphoneSession.current = null;
+        let uploadError: string | null = null;
+        let captureError: unknown;
+        if (session) {
+          try {
+            await stopMicrophoneCapture(session);
+          } catch (caught) {
+            captureError = caught;
+          }
+          uploadError = session.uploadError;
+        }
+        const response = await fetch("/api/radio/stop", { method: "POST" });
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(
+            result.detail ?? result.error ?? `HTTP ${response.status}`,
+          );
+        }
+        if (result.listener) {
+          setData((current) =>
+            current ? { ...current, listener: result.listener } : current,
+          );
+        }
+        if (uploadError) {
+          throw new Error(
+            `Nie udało się przesłać części audio: ${uploadError}`,
+          );
+        }
+        if (captureError) throw captureError;
+        return;
+      }
+
+      if (!isActive && selectedSource === MICROPHONE_SOURCE) {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error("Ta przeglądarka nie udostępnia mikrofonu.");
+        }
+        if (typeof MediaRecorder === "undefined") {
+          throw new Error("Ta przeglądarka nie obsługuje nagrywania audio.");
+        }
+        const mimeType = ["audio/webm;codecs=opus", "audio/webm"].find(
+          (candidate) => MediaRecorder.isTypeSupported(candidate),
+        );
+        if (!mimeType) {
+          throw new Error("Przeglądarka nie obsługuje nagrywania audio WebM.");
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+        let listenerStarted = false;
+        try {
+          const response = await fetch("/api/radio/start", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ microphone: true, mime_type: mimeType }),
+          });
+          const result = await response.json();
+          if (!response.ok) {
+            throw new Error(
+              result.detail ?? result.error ?? `HTTP ${response.status}`,
+            );
+          }
+          listenerStarted = true;
+          const recorder = new MediaRecorder(stream, { mimeType });
+          const session: MicrophoneSession = {
+            stream,
+            recorder,
+            pendingUploads: Promise.resolve(),
+            uploadError: null,
+          };
+          recorder.addEventListener("dataavailable", (event) => {
+            if (!event.data.size) return;
+            session.pendingUploads = session.pendingUploads
+              .then(async () => {
+                if (session.uploadError) return;
+                const upload = await fetch("/api/radio/audio", {
+                  method: "POST",
+                  headers: { "content-type": mimeType },
+                  body: event.data,
+                });
+                if (!upload.ok) {
+                  const detail = await upload.json();
+                  throw new Error(
+                    detail.detail ?? detail.error ?? `HTTP ${upload.status}`,
+                  );
+                }
+              })
+              .catch((caught: unknown) => {
+                session.uploadError =
+                  caught instanceof Error
+                    ? caught.message
+                    : "Nieznany błąd przesyłania audio.";
+              });
+          });
+          microphoneSession.current = session;
+          recorder.start(1000);
+          if (result.listener) {
+            setData((current) =>
+              current ? { ...current, listener: result.listener } : current,
+            );
+          }
+        } catch (caught) {
+          microphoneSession.current = null;
+          stream.getTracks().forEach((track) => track.stop());
+          if (listenerStarted) {
+            const stopResponse = await fetch("/api/radio/stop", {
+              method: "POST",
+            });
+            if (!stopResponse.ok) {
+              throw new Error(
+                "Nie udało się uruchomić nagrywania ani zatrzymać agenta.",
+              );
+            }
+          }
+          throw caught;
+        }
+        return;
+      }
+
       const response = await fetch(
         isActive ? "/api/radio/stop" : "/api/radio/start",
         {
@@ -678,7 +764,11 @@ export function RadioDashboard({
             ? {}
             : {
                 headers: { "content-type": "application/json" },
-                body: JSON.stringify({ recording: selectedRecording }),
+                body: JSON.stringify(
+                  selectedSource === CONFIGURED_STREAM_SOURCE
+                    ? { stream: true }
+                    : { recording: selectedSource },
+                ),
               }),
         },
       );
@@ -774,16 +864,18 @@ export function RadioDashboard({
             </p>
             <div className="radio-listener-controls">
               <label className="radio-recording-select">
-                <span>Nagranie lokalne</span>
+                <span>Źródło nasłuchu</span>
                 <select
-                  value={selectedRecording}
-                  disabled={
-                    listenerActive ||
-                    isControllingListener ||
-                    recordings.length === 0
-                  }
-                  onChange={(event) => setSelectedRecording(event.target.value)}
+                  value={selectedSource}
+                  disabled={listenerActive || isControllingListener}
+                  onChange={(event) => setSelectedSource(event.target.value)}
                 >
+                  <option value={MICROPHONE_SOURCE}>Mikrofon urządzenia</option>
+                  {streamAvailable && (
+                    <option value={CONFIGURED_STREAM_SOURCE}>
+                      {streamLabel}
+                    </option>
+                  )}
                   {recordings.length ? (
                     recordings.map((recording) => (
                       <option
@@ -793,11 +885,25 @@ export function RadioDashboard({
                         {recording.label}
                       </option>
                     ))
-                  ) : (
-                    <option value="">Brak lokalnych nagrań</option>
-                  )}
+                  ) : !streamAvailable ? (
+                    <option value="">Brak skonfigurowanego źródła</option>
+                  ) : null}
                 </select>
               </label>
+              {selectedSource === MICROPHONE_SOURCE && (
+                <p className="text-sm text-slate-400">
+                  Po uruchomieniu przeglądarka poprosi o dostęp do mikrofonu.
+                  Audio będzie przesyłane do agenta do czasu zatrzymania.
+                </p>
+              )}
+              {selectedSource !== MICROPHONE_SOURCE &&
+                !streamAvailable &&
+                recordings.length === 0 && (
+                  <p className="text-sm text-slate-400">
+                    Ustaw adres strumienia HTTP(S), RTMP lub Icecast w
+                    RADIO_URL.
+                  </p>
+                )}
               <div className="radio-listener-action">
                 <span className={listenerActive ? "is-active" : ""}>
                   {listenerActive
@@ -814,7 +920,7 @@ export function RadioDashboard({
                   variant="outline"
                   disabled={
                     isControllingListener ||
-                    (!listenerActive && !selectedRecording)
+                    (!listenerActive && !selectedSource)
                   }
                   onClick={() => void controlListener()}
                 >

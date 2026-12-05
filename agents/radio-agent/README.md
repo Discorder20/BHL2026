@@ -81,7 +81,7 @@ LLM_API_KEY=sk-...
 MODEL=<alias modelu podsumowującego na proxy>
 # RADIO_SUMMARY_MODEL=<inny alias tylko dla radia>
 RADIO_STT_MODEL=whisper            # alias whisper na proxy; puste = lokalny faster-whisper
-RADIO_URL=https://stream.example/radio.mp3   # albo ścieżka do pliku (tryb demo, tempo realne)
+RADIO_URL=https://twoj-strumien.example/live  # strumień HTTP(S), RTMP lub Icecast
 RADIO_LANGUAGE=pl
 RADIO_SUMMARY_MINUTES=5
 RADIO_CHUNK_SECONDS=30
@@ -124,13 +124,16 @@ Główna aplikacja to własny interfejs Next.js/React pod `http://localhost:3000
 gotowego UI LangChain. Lewy panel pokazuje status radia i bloki wybrane przez UI Deep Agenta,
 a po prawej działa własny czat z asystentem radia. Pytanie z sugerowanej akcji trafia do pola
 czatu; prośby typu „ukryj transkrypcję” są obsługiwane narzędziem `manage_ui`. Panel statusu
-zawiera kompaktowe sterowanie nasłuchem: wybór lokalnego nagrania z `data/recordings/` i start/stop.
-Graf procesu jest pokazany pionowo obok kontrolek; źródła spoza katalogu nagrań nie są udostępniane.
+pozwala uruchomić i zatrzymać skonfigurowany strumień z `RADIO_URL`; można też dodać własne
+lokalne nagranie w `data/recordings/` albo wybrać mikrofon. Przy mikrofonie przeglądarka
+poprosi o zgodę, a audio WebM będzie przesyłane do agenta do zatrzymania nasłuchu; wymagany jest
+bezpieczny kontekst (HTTPS lub localhost), obsługa nagrywania WebM i `ffmpeg`.
+Graf procesu jest pokazany pionowo obok kontrolek.
 
 Uruchom trzy procesy w osobnych terminalach:
 
 ```bash
-# Terminal 1: cykliczny graf radia i endpointy /radio/feed, /radio/media, /radio/ui/curate
+# Terminal 1: cykliczny graf radia i API statusu, źródeł, nasłuchu, audio i widoku
 cd agents/radio-agent
 PYTHONPATH=src:.. uv run --project .. langgraph dev --config langgraph-radio.json --port 2025
 ```
@@ -167,47 +170,17 @@ W Air uruchom komendę:
 /dashboard stop
 ```
 
-## Nagranie demo
-Do repo można umieścić pliki MP3 z `recordings.zip`. Najlepszy gotowy scenariusz to
-`data/recordings/demo-deduplikacja-pelne-150s.mp3`: powtarzany pożar fabryki i wypadek kolejowy.
+## Strumieniowy nasłuch
 
-Uruchom na osobnej bazie SQLite, bez mieszania danych ze strumieniem:
+Ustaw adres internetowego strumienia w `agents/.env`:
 
-```bash
-cd agents/radio-agent
-RADIO_URL="$PWD/data/recordings/demo-deduplikacja-pelne-150s.mp3" \
-RADIO_SUMMARY_MINUTES=1 \
-RADIO_CHUNK_SECONDS=30 \
-RADIO_SPEAK=false \
-RADIO_DB="$PWD/data/demo-deduplikacja-pelne.db" \
-PYTHONPATH=src:.. uv run --project .. python - <<'PY'
-import asyncio
-from radio_agent.graph import make_graph
-
-async def main():
-    graph = await make_graph()
-    final = await graph.ainvoke({})
-    print("EOF:", final.get("eof"))
-
-asyncio.run(main())
-PY
+```env
+RADIO_URL=https://adres-twojej-stacji/live
 ```
 
-Następnie sprawdź wynik w SQLite:
-
-```bash
-python - <<'PY'
-import sqlite3
-
-db = sqlite3.connect("data/demo-deduplikacja-pelne.db")
-for table in ("segments", "digests", "notes", "events", "event_reports", "audit"):
-    print(table, db.execute(f"SELECT count(*) FROM {table}").fetchone()[0])
-print(*db.execute("SELECT event_type, location, urgency, count, verified FROM events").fetchall(), sep="\n")
-PY
-```
-
-W pliku demo pożar ma dwa potwierdzające segmenty i powinien utworzyć jeden deduplikowany rekord
-zdarzenia z oznaczonymi `[segment #id]`. Wypadek kolejowy tworzy osobne zdarzenie.
+W dashboardzie wybierz „Strumień · host” i naciśnij „Uruchom nasłuch”.
+Obsługiwane są strumienie HTTP(S), RTMP i Icecast. Można też wybrać lokalne
+nagranie z `data/recordings/`.
 
 ## Uwagi
 - Zapis w `data/radio.db` (SQLite) łączy oba grafy; surowa transkrypcja jest też przeszukiwalna.
@@ -237,6 +210,6 @@ LLM_API_KEY=ollama
 MODEL=<model z Ollamy>
 RADIO_STT_MODEL=                          # puste = lokalny faster-whisper (pobierz model wcześniej, póki jest sieć)
 RADIO_TTS=auto                            # offline: Piper (RADIO_PIPER_MODEL=...onnx), potem espeak-ng
-RADIO_URL=/ścieżka/nagranie.mp3           # plik lub wejście lokalne; strumień z Internetu offline nie zadziała
+RADIO_URL=https://adres-twojej-stacji/live # strumień wymaga dostępu do sieci
 ```
 `/offline` w Air pokazuje, które elementy stosu są lokalne (✔), a które wymagają sieci (✖).

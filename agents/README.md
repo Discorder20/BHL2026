@@ -76,12 +76,16 @@ Otwórz `http://localhost:3000`. Compose uruchamia backend radia na porcie 2025,
 backend czatu na 2024 i frontend. Baza oraz nagrania są współdzielone z
 `agents/radio-agent/data`, więc pozostają na dysku po zatrzymaniu kontenerów.
 TTS jest domyślnie wyłączony, bo kontener nie ma wyjścia audio. Jeśli model/API
-działa na hoście, ustaw w `agents/.env` jego adres na
-`http://host.docker.internal:4000/v1` zamiast `localhost`.
+działa w osobnym kontenerze `llm-proxy`, podłącz go do istniejącej sieci
+Docker `llm-net`. Kontenery `chat` i `radio` łączą się z nim pod adresem
+`http://llm-proxy:4000/v1`; klucz proxy ustaw w `LLM_API_KEY` w `agents/.env`.
+Przy uruchamianiu backendu bez Dockera adres proxy ustaw odpowiednio do
+środowiska, na przykład `http://localhost:4000/v1`.
 
-Compose uruchamia serwery API, ale nie rozpoczyna sam nasłuchu radia. Wystartuj
-graf `radio` z LangGraph Studio pod `http://localhost:2025` albo użyj ACP
-(`/start` w JetBrains Air). Serwer ACP działa poza Compose, bo JetBrains uruchamia
-go jako proces stdio.
+Ustaw `RADIO_URL` w `agents/.env` na adres strumienia HTTP(S), RTMP lub Icecast.
+Compose nie rozpoczyna nasłuchu automatycznie: wybierz w dashboardzie źródło
+„Strumień · host” i naciśnij „Uruchom nasłuch”. Alternatywnie możesz uruchomić
+graf `radio` w LangGraph Studio pod `http://localhost:2025`. Serwer ACP działa
+poza Compose, bo JetBrains uruchamia go jako proces stdio.
 
 Zatrzymanie: `docker compose down`. Dane z bazy nie są usuwane.

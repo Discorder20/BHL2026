@@ -65,6 +65,84 @@ class AudioSource:
         return data
 
 
+class MicrophoneAudioSource:
+    """Converts a browser WebM/Opus stream into the PCM chunks consumed by the graph."""
+
+    def __init__(self, chunk_seconds: int):
+        self.chunk_bytes = chunk_seconds * SAMPLE_RATE * 2
+        self._proc: asyncio.subprocess.Process | None = None
+        self._eof = False
+
+    async def start(self) -> None:
+        if self._proc is not None:
+            return
+        self._proc = await asyncio.create_subprocess_exec(
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "webm",
+            "-i",
+            "pipe:0",
+            "-f",
+            "s16le",
+            "-ac",
+            "1",
+            "-ar",
+            str(SAMPLE_RATE),
+            "pipe:1",
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+
+    async def feed(self, chunk: bytes) -> None:
+        proc = self._proc
+        if proc is None or proc.stdin is None or self._eof:
+            raise RuntimeError("Microphone audio input is not accepting data")
+        proc.stdin.write(chunk)
+        await proc.stdin.drain()
+
+    async def finish(self) -> None:
+        proc = self._proc
+        if proc is None or proc.stdin is None or proc.stdin.is_closing():
+            return
+        proc.stdin.close()
+        try:
+            await proc.stdin.wait_closed()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    async def read(self) -> bytes | None:
+        if self._eof:
+            return None
+        if self._proc is None:
+            await self.start()
+        assert self._proc and self._proc.stdout
+        try:
+            return await self._proc.stdout.readexactly(self.chunk_bytes)
+        except asyncio.IncompleteReadError as error:
+            self._eof = True
+            returncode = await self._proc.wait()
+            if returncode:
+                raise RuntimeError(
+                    f"ffmpeg could not decode microphone audio (exit {returncode})"
+                ) from error
+            return error.partial or None
+
+    async def close(self) -> None:
+        proc, self._proc = self._proc, None
+        if proc is None:
+            return
+        if proc.returncode is None:
+            try:
+                proc.terminate()
+            except ProcessLookupError:
+                pass
+            await proc.wait()
+
+
 def pcm_to_wav(pcm: bytes) -> bytes:
     import io
     import wave

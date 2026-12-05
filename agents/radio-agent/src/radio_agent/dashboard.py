@@ -182,6 +182,7 @@ def payload(db_path: Path) -> dict:
             },
             "events": [],
             "notes": [],
+            "last_summary": None,
             "audit": [],
             "segments": [],
             "progress": _progress(None),
@@ -223,6 +224,13 @@ def payload(db_path: Path) -> dict:
             ).fetchall()
             notes = [dict(row) for row in rows]
 
+        last_summary = None
+        if table_exists(con, "digests"):
+            row = con.execute(
+                "SELECT summary FROM digests ORDER BY ts DESC LIMIT 1"
+            ).fetchone()
+            last_summary = row["summary"] if row else None
+
         audit_rows = []
         latest_audit = None
         if table_exists(con, "audit"):
@@ -254,6 +262,7 @@ def payload(db_path: Path) -> dict:
             "counts": counts,
             "events": events,
             "notes": notes,
+            "last_summary": last_summary,
             "segments": segments,
             "audit": audit_rows,
             "progress": _progress(latest_audit, source_eof),

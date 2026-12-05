@@ -6,6 +6,7 @@ export function getRadioApiUrl(
     | "/radio/ui/curate"
     | "/radio/media"
     | "/radio/sources"
+    | "/radio/audio"
     | "/radio/start"
     | "/radio/stop",
 ): URL {

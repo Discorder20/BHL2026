@@ -27,7 +27,11 @@ services:
       RADIO_DB: /app/agents/radio-agent/data/radio.db
       RADIO_PROCEDURES_DB: /app/agents/radio-agent/data/procedures.db
       RADIO_BACKUP_LOCAL_DIR: /app/agents/radio-agent/data/backups
+      LLM_BASE_URL: http://llm-proxy:4000/v1
       RADIO_SPEAK: "false"
+    networks:
+      - default
+      - llm-net
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -63,6 +67,10 @@ services:
       PYTHONPATH: /app/agents/radio-agent/src:/app/agents
       RADIO_DB: /app/agents/radio-agent/data/radio.db
       RADIO_PROCEDURES_DB: /app/agents/radio-agent/data/procedures.db
+      LLM_BASE_URL: http://llm-proxy:4000/v1
+    networks:
+      - default
+      - llm-net
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -101,3 +109,8 @@ services:
 volumes:
   ui_node_modules:
   ui_next:
+
+networks:
+  llm-net:
+    name: llm-net
+    external: true

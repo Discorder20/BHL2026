@@ -1,22 +1,53 @@
 """Cały agent radiowy jako graf LangGraph (cykl):
 
-  capture → transcribe ─┬─(za wcześnie)──────────────► capture   (pętla nasłuchu)
-                        └─(okno minęło / koniec)─► summarize → save_notes → speak ─┬► capture
-                                                                                   └► END (koniec pliku)
+capture → transcribe ─┬─(za wcześnie)──────────────► capture   (pętla nasłuchu)
+                      └─(okno minęło / koniec)─► summarize → save_notes → speak ─┬► capture
+                                                                                 └► END (koniec pliku)
 """
 
 import operator
+import re
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Annotated, Any, Awaitable, Callable, Literal, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
-
 from radio_agent.config import Settings
 from radio_agent.store import Store
 
 RESET = {"_reset": True}
+
+FRAZY_HALUCYNACJI = (
+    "dziękuję za oglądanie",
+    "dziekuje za oglądanie",
+    "dziękuję za uwagę",
+    "dziekuje za uwage",
+    "do zobaczenia",
+    "napisy dla niesłyszących",
+    "napisy przygotował",
+)
+
+
+def filter_transcript_segment(text: str) -> str:
+    """Usuwa typowe błędne/halucynacyjne segmenty Whispera."""
+    cleaned = " ".join((text or "").split()).strip()
+    if not cleaned:
+        return ""
+
+    lowered = cleaned.casefold()
+    if any(fraza in lowered for fraza in FRAZY_HALUCYNACJI):
+        return ""
+
+    words = re.findall(r"\b[\w]+\b", cleaned.casefold(), flags=re.UNICODE)
+    if len(words) >= 2:
+        unique = set(words)
+        if len(unique) == 1:
+            return ""
+    if len(cleaned) < 3:
+        return ""
+    return cleaned
 
 
 def _buffer(old: list[dict], new: list[dict]) -> list[dict]:
@@ -28,23 +59,31 @@ def _buffer(old: list[dict], new: list[dict]) -> list[dict]:
 
 class Note(BaseModel):
     title: str = Field(description="Krótki tytuł, max 8 słów")
-    detail: str = Field(description="1-2 zdania z konkretami (liczby, miejsca, godziny)")
-    importance: int = Field(ge=1, le=5, description="1 = ciekawostka, 5 = pilne/kluczowe dla użytkownika")
-    category: str = Field(default="", description="np. wiadomości, pogoda, ruch, ostrzeżenie, muzyka")
+    detail: str = Field(
+        description="1-2 zdania z konkretami (liczby, miejsca, godziny)"
+    )
+    importance: int = Field(
+        ge=1, le=5, description="1 = ciekawostka, 5 = pilne/kluczowe dla użytkownika"
+    )
+    category: str = Field(
+        default="", description="np. wiadomości, pogoda, ruch, ostrzeżenie, muzyka"
+    )
 
 
 class Digest(BaseModel):
-    summary: str = Field(description="Podsumowanie okna czasowego, 2-5 zdań, po polsku, nadaje się do przeczytania na głos")
+    summary: str = Field(
+        description="Podsumowanie okna czasowego, 2-5 zdań, po polsku, nadaje się do przeczytania na głos"
+    )
     notes: list[Note] = Field(default_factory=list)
 
 
 class RadioState(TypedDict, total=False):
-    audio: bytes | None                       # ostatnia porcja audio (czyszczona po transkrypcji)
-    eof: bool                                 # źródło się skończyło (tryb pliku)
-    buffer: Annotated[list[dict], _buffer]    # transkrypcja od ostatniego podsumowania
-    window_start: float                       # początek bieżącego okna podsumowania
-    digest: dict | None                       # wynik summarize
-    last_summary: str                         # kontekst dla kolejnego podsumowania
+    audio: bytes | None  # ostatnia porcja audio (czyszczona po transkrypcji)
+    eof: bool  # źródło się skończyło (tryb pliku)
+    buffer: Annotated[list[dict], _buffer]  # transkrypcja od ostatniego podsumowania
+    window_start: float  # początek bieżącego okna podsumowania
+    digest: dict | None  # wynik summarize
+    last_summary: str  # kontekst dla kolejnego podsumowania
     notes: Annotated[list[dict], operator.add]  # wszystkie notatki z sesji
 
 
@@ -52,9 +91,11 @@ class RadioState(TypedDict, total=False):
 class Deps:
     settings: Settings
     store: Store
-    source: Any                                           # .read() -> bytes | None
-    transcriber: Any                                      # .transcribe(bytes) -> str
-    analyzer: Callable[[str, str], Awaitable[Digest]]     # (transkrypcja, poprzednie podsumowanie)
+    source: Any  # .read() -> bytes | None
+    transcriber: Any  # .transcribe(bytes) -> str
+    analyzer: Callable[
+        [str, str], Awaitable[Digest]
+    ]  # (transkrypcja, poprzednie podsumowanie)
     speaker: Callable[[str], Awaitable[None]]
 
 
@@ -74,13 +115,20 @@ def build_radio_graph(d: Deps):
         pcm = state.get("audio")
         update: dict = {"audio": None}
         if pcm:
-            text = await asyncio.to_thread(d.transcriber.transcribe, pcm)
+            try:
+                raw_text = await asyncio.to_thread(d.transcriber.transcribe, pcm)
+                text = filter_transcript_segment(raw_text)
+            except Exception as e:
+                print(f"[stt] pominięto segment po błędzie: {e}")
+                text = ""
             if text:
-                d.store.add_segment(text)
+                await asyncio.to_thread(d.store.add_segment, text)
                 update["buffer"] = [{"ts": time.time(), "text": text}]
         return update
 
-    def route_after_transcribe(state: RadioState) -> Literal["capture", "summarize", "__end__"]:
+    def route_after_transcribe(
+        state: RadioState,
+    ) -> Literal["capture", "summarize", "__end__"]:
         has_text = bool(state.get("buffer"))
         if state.get("eof"):
             return "summarize" if has_text else END
@@ -90,16 +138,17 @@ def build_radio_graph(d: Deps):
 
     async def summarize(state: RadioState) -> dict:
         transcript = "\n".join(
-            f"[{time.strftime('%H:%M', time.localtime(seg['ts']))}] {seg['text']}" for seg in state["buffer"]
+            f"[{time.strftime('%H:%M', time.localtime(seg['ts']))}] {seg['text']}"
+            for seg in state["buffer"]
         )
         digest = await d.analyzer(transcript, state.get("last_summary", ""))
         return {"digest": digest.model_dump()}
 
     async def save_notes(state: RadioState) -> dict:
         digest = state["digest"]
-        d.store.add_digest(digest["summary"])
+        await asyncio.to_thread(d.store.add_digest, digest["summary"])
         if digest["notes"]:
-            d.store.add_notes(digest["notes"])
+            await asyncio.to_thread(d.store.add_notes, digest["notes"])
         return {
             "notes": digest["notes"],
             "last_summary": digest["summary"],
@@ -111,7 +160,10 @@ def build_radio_graph(d: Deps):
         digest = state["digest"]
         top = max((n["importance"] for n in digest["notes"]), default=0)
         if s.speak and top >= s.min_importance_to_speak:
-            await d.speaker(f"Podsumowanie radia. {digest['summary']}")
+            try:
+                await d.speaker(f"Podsumowanie radia. {digest['summary']}")
+            except Exception as e:
+                print(f"[tts] pominięto: {e}")
         return {"digest": None}
 
     def route_after_speak(state: RadioState) -> Literal["capture", "__end__"]:
@@ -142,18 +194,30 @@ informacji z poprzedniego podsumowania. Niczego nie dopowiadaj ponad transkrypcj
 Jeśli nic ważnego nie padło, zwróć krótkie podsumowanie i pustą listę notatek."""
 
 
-def make_graph():
-    """Fabryka dla langgraph.json: składa zależności produkcyjne."""
+def _production_deps():
+    """Buduje wszystkie zależności w osobnym wątku, bez IO w pętli zdarzeń."""
     import os
 
-    from radio_agent.io import AudioSource, ProxyTranscriber, Transcriber, speak_edge_tts
+    from radio_agent.io import (
+        AudioSource,
+        ProxyTranscriber,
+        Transcriber,
+        speak_edge_tts,
+    )
+
     from shared_models import get_model
 
     s = Settings.from_env()
-    # Model podsumowujący z LiteLLM proxy (LLM_BASE_URL); RADIO_SUMMARY_MODEL albo MODEL.
-    structured = get_model("RADIO_SUMMARY_MODEL", fallback_env="MODEL").with_structured_output(Digest)
+    structured = get_model(
+        "RADIO_SUMMARY_MODEL", fallback_env="MODEL"
+    ).with_structured_output(Digest)
     if s.stt_model:
-        stt = ProxyTranscriber(os.environ["LLM_BASE_URL"], os.environ["LLM_API_KEY"], s.stt_model, s.language)
+        stt = ProxyTranscriber(
+            os.environ["LLM_BASE_URL"],
+            os.environ["LLM_API_KEY"],
+            s.stt_model,
+            s.language,
+        )
     else:
         stt = Transcriber(s.whisper_model, s.language)
 
@@ -161,17 +225,26 @@ def make_graph():
         return await structured.ainvoke(
             [
                 ("system", ANALYZER_PROMPT.format(interests=s.interests)),
-                ("human", f"Poprzednie podsumowanie:\n{previous or '(brak)'}\n\nNowa transkrypcja:\n{transcript}"),
+                (
+                    "human",
+                    f"Poprzednie podsumowanie:\n{previous or '(brak)'}\n\nNowa transkrypcja:\n{transcript}",
+                ),
             ]
         )
 
-    return build_radio_graph(
-        Deps(
-            settings=s,
-            store=Store(s.db_path),
-            source=AudioSource(s.radio_url, s.chunk_seconds),
-            transcriber=stt,
-            analyzer=analyze,
-            speaker=lambda text: speak_edge_tts(text, s.tts_voice),
-        )
+    return Deps(
+        settings=s,
+        store=Store(s.db_path),
+        source=AudioSource(s.radio_url, s.chunk_seconds),
+        transcriber=stt,
+        analyzer=analyze,
+        speaker=lambda text: speak_edge_tts(text, s.tts_voice),
     )
+
+
+async def make_graph():
+    """Asynchroniczna fabryka dla langgraph.json."""
+    import asyncio
+
+    deps = await asyncio.to_thread(_production_deps)
+    return build_radio_graph(deps)

@@ -26,17 +26,31 @@ class Store:
 
     def add_segment(self, text: str, ts: float | None = None) -> None:
         with self._c() as c:
-            c.execute("INSERT INTO segments(ts, text) VALUES (?, ?)", (ts or time.time(), text))
+            c.execute(
+                "INSERT INTO segments(ts, text) VALUES (?, ?)",
+                (ts or time.time(), text),
+            )
 
     def add_digest(self, summary: str) -> None:
         with self._c() as c:
-            c.execute("INSERT INTO digests(ts, summary) VALUES (?, ?)", (time.time(), summary))
+            c.execute(
+                "INSERT INTO digests(ts, summary) VALUES (?, ?)", (time.time(), summary)
+            )
 
     def add_notes(self, notes: list[dict]) -> None:
         with self._c() as c:
             c.executemany(
                 "INSERT INTO notes(ts, title, detail, importance, category) VALUES (?,?,?,?,?)",
-                [(time.time(), n["title"], n["detail"], n["importance"], n.get("category", "")) for n in notes],
+                [
+                    (
+                        time.time(),
+                        n["title"],
+                        n["detail"],
+                        n["importance"],
+                        n.get("category", ""),
+                    )
+                    for n in notes
+                ],
             )
 
     def recent_notes(self, hours: float = 24, min_importance: int = 1) -> list[dict]:
@@ -49,16 +63,24 @@ class Store:
 
     def recent_digests(self, n: int = 5) -> list[dict]:
         with self._c() as c:
-            return [dict(r) for r in c.execute("SELECT * FROM digests ORDER BY ts DESC LIMIT ?", (n,))]
+            return [
+                dict(r)
+                for r in c.execute(
+                    "SELECT * FROM digests ORDER BY ts DESC LIMIT ?", (n,)
+                )
+            ]
 
     def search_segments(self, query: str, limit: int = 20) -> list[dict]:
         with self._c() as c:
             rows = c.execute(
-                "SELECT * FROM segments WHERE text LIKE ? ORDER BY ts DESC LIMIT ?", (f"%{query}%", limit)
+                "SELECT * FROM segments WHERE text LIKE ? ORDER BY ts DESC LIMIT ?",
+                (f"%{query}%", limit),
             ).fetchall()
         return [dict(r) for r in rows]
 
     def tail(self, n: int = 10) -> list[dict]:
         with self._c() as c:
-            rows = c.execute("SELECT * FROM segments ORDER BY ts DESC LIMIT ?", (n,)).fetchall()
+            rows = c.execute(
+                "SELECT * FROM segments ORDER BY ts DESC LIMIT ?", (n,)
+            ).fetchall()
         return [dict(r) for r in reversed(rows)]

@@ -4,8 +4,6 @@ Ciężkie zależności importowane leniwie, żeby graf dało się zbudować i te
 import asyncio
 import tempfile
 
-import numpy as np
-
 SAMPLE_RATE = 16000
 
 
@@ -23,9 +21,18 @@ class AudioSource:
         if self._is_file:
             cmd += ["-re"]  # tempo rzeczywiste, symuluje radio z pliku
         else:
-            cmd += ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+            cmd += [
+                "-reconnect",
+                "1",
+                "-reconnect_streamed",
+                "1",
+                "-reconnect_delay_max",
+                "5",
+            ]
         cmd += ["-i", self.url, "-f", "s16le", "-ac", "1", "-ar", str(SAMPLE_RATE), "-"]
-        self._proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE)
+        self._proc = await asyncio.create_subprocess_exec(
+            *cmd, stdout=asyncio.subprocess.PIPE
+        )
 
     async def read(self) -> bytes | None:
         """Bajty PCM albo None na końcu źródła (tylko plik; strumień łączy się ponownie)."""
@@ -65,12 +72,16 @@ class ProxyTranscriber:
     def __init__(self, base_url: str, api_key: str, model: str, language: str):
         from openai import OpenAI
 
-        self.client = OpenAI(base_url=base_url, api_key=api_key, timeout=120, max_retries=2)
+        self.client = OpenAI(
+            base_url=base_url, api_key=api_key, timeout=120, max_retries=2
+        )
         self.model, self.language = model, language
 
     def transcribe(self, pcm: bytes) -> str:
         r = self.client.audio.transcriptions.create(
-            model=self.model, file=("chunk.wav", pcm_to_wav(pcm), "audio/wav"), language=self.language
+            model=self.model,
+            file=("chunk.wav", pcm_to_wav(pcm), "audio/wav"),
+            language=self.language,
         )
         return (r.text or "").strip()
 
@@ -83,12 +94,16 @@ class Transcriber:
 
     def transcribe(self, pcm: bytes) -> str:
         if self._model is None:
+            import numpy as np
             from faster_whisper import WhisperModel
 
             self._model = WhisperModel(self.model_size, compute_type="int8")
         audio = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
         segments, _ = self._model.transcribe(
-            audio, language=self.language, vad_filter=True, condition_on_previous_text=False
+            audio,
+            language=self.language,
+            vad_filter=True,
+            condition_on_previous_text=False,
         )
         return " ".join(s.text.strip() for s in segments).strip()
 

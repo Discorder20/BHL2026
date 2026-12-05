@@ -37,6 +37,9 @@ class Settings:
             speak=e("RADIO_SPEAK", "true").lower() == "true",
             tts_voice=e("RADIO_TTS_VOICE", "pl-PL-ZofiaNeural"),
             min_importance_to_speak=int(e("RADIO_MIN_IMPORTANCE_TO_SPEAK", "3")),
-            interests=e("RADIO_INTERESTS", "wiadomości, ostrzeżenia, pogoda, ruch drogowy, ważne ogłoszenia"),
+            interests=e(
+                "RADIO_INTERESTS",
+                "wiadomości, ostrzeżenia, pogoda, ruch drogowy, ważne ogłoszenia",
+            ),
             db_path=Path(e("RADIO_DB", str(AGENT_DIR / "data" / "radio.db"))),
         )

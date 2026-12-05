@@ -8,6 +8,7 @@ import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from radio_agent.config import Settings
 from radio_agent.dashboard import _media_file, payload
@@ -110,7 +111,7 @@ def _listener_status() -> dict:
     }
 
 
-async def _run_listener(deps, graph) -> None:
+async def _run_listener(deps: Any, graph: Any) -> None:
     global _listener_error
     try:
         await graph.ainvoke({})
@@ -122,7 +123,11 @@ async def _run_listener(deps, graph) -> None:
     finally:
         close = getattr(deps.source, "close", None)
         if close:
-            await close()
+            try:
+                await close()
+            except Exception as error:
+                _listener_error = f"{type(error).__name__}: {error}"
+                print(f"[radio] błąd zamykania źródła: {_listener_error}", file=sys.stderr)
 
 
 async def radio_feed(_request: Request) -> JSONResponse:
@@ -140,8 +145,16 @@ async def radio_sources(_request: Request) -> JSONResponse:
 async def radio_start(request: Request) -> JSONResponse:
     global _listener_task, _listener_source, _listener_started, _listener_error
     content_length = request.headers.get("content-length")
-    if content_length and int(content_length) > 4096:
-        return JSONResponse({"error": "Request body is too large"}, status_code=413)
+    if content_length:
+        try:
+            if int(content_length) > 4096:
+                return JSONResponse(
+                    {"error": "Request body is too large"}, status_code=413
+                )
+        except ValueError:
+            return JSONResponse(
+                {"error": "Invalid content length"}, status_code=400
+            )
     try:
         body = await request.json()
     except ValueError:
@@ -166,7 +179,10 @@ async def radio_start(request: Request) -> JSONResponse:
             graph = build_radio_graph(deps)
         except Exception as error:
             detail = f"{type(error).__name__}: {error}"
-            print(f"[radio] nie udało się uruchomić nasłuchu: {detail}", file=sys.stderr)
+            print(
+                f"[radio] nie udało się uruchomić nasłuchu: {detail}",
+                file=sys.stderr,
+            )
             return JSONResponse(
                 {"error": "Could not start radio listening", "detail": detail},
                 status_code=500,

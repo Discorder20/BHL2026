@@ -165,178 +165,180 @@ function FlowGraph({
   return (
     <div className="radio-flow-graph">
       <svg
-        viewBox="0 0 350 485"
+        viewBox="0 0 430 400"
         role="img"
         aria-label="Graf LangGraph: odbiór audio, transkrypcja, warunek, podsumowanie, zapis notatek i zdarzeń, wybór widoku, zgoda, odczyt i powrót lub koniec."
       >
-        <defs>
-          <marker
-            id="radio-arrow"
-            markerWidth="7"
-            markerHeight="7"
-            refX="5"
-            refY="3.5"
-            orient="auto"
-          >
-            <path d="M0 0 L6 3.5 L0 7" />
-          </marker>
-        </defs>
-        <g className="radio-flow-edges">
-          <path
-            d="M175 2 V14"
-            markerEnd="url(#radio-arrow)"
+        <g transform="translate(40 0) scale(1 0.8)">
+          <defs>
+            <marker
+              id="radio-arrow"
+              markerWidth="7"
+              markerHeight="7"
+              refX="5"
+              refY="3.5"
+              orient="auto"
+            >
+              <path d="M0 0 L6 3.5 L0 7" />
+            </marker>
+          </defs>
+          <g className="radio-flow-edges">
+            <path
+              d="M175 2 V14"
+              markerEnd="url(#radio-arrow)"
+            />
+            <path
+              d="M175 41 V63"
+              markerEnd="url(#radio-arrow)"
+            />
+            <path
+              d="M157 108 H48 V27 H138"
+              markerEnd="url(#radio-arrow)"
+            />
+            <path
+              d="M175 126 V147"
+              markerEnd="url(#radio-arrow)"
+            />
+            <path
+              d="M193 108 H306 V463 H212"
+              markerEnd="url(#radio-arrow)"
+            />
+            <path
+              d="M175 174 V185"
+              markerEnd="url(#radio-arrow)"
+            />
+            <path
+              d="M175 212 V223"
+              markerEnd="url(#radio-arrow)"
+            />
+            <path
+              d="M175 250 V261"
+              markerEnd="url(#radio-arrow)"
+            />
+            <path
+              d="M175 288 V299"
+              markerEnd="url(#radio-arrow)"
+            />
+            <path
+              d="M175 326 V337"
+              markerEnd="url(#radio-arrow)"
+            />
+            <path
+              d="M175 364 V378"
+              markerEnd="url(#radio-arrow)"
+            />
+            <path
+              d="M193 396 H212 V463"
+              markerEnd="url(#radio-arrow)"
+            />
+            <path
+              d="M157 396 H32 V27 H138"
+              markerEnd="url(#radio-arrow)"
+            />
+            <text
+              x="54"
+              y="103"
+            >
+              okno trwa
+            </text>
+            <text
+              x="184"
+              y="139"
+            >
+              interwał lub EOF + tekst
+            </text>
+            <text
+              x="225"
+              y="101"
+            >
+              EOF bez tekstu
+            </text>
+            <text
+              x="219"
+              y="388"
+            >
+              EOF
+            </text>
+            <text
+              x="39"
+              y="414"
+            >
+              źródło live · następna porcja
+            </text>
+          </g>
+          <FlowNode
+            id="capture"
+            activeNode={activeNode}
+            complete={complete}
           />
-          <path
-            d="M175 41 V63"
-            markerEnd="url(#radio-arrow)"
+          <FlowNode
+            id="transcribe"
+            activeNode={activeNode}
+            complete={complete}
           />
-          <path
-            d="M157 108 H48 V27 H138"
-            markerEnd="url(#radio-arrow)"
+          <FlowNode
+            id="summarize"
+            activeNode={activeNode}
+            complete={complete}
           />
-          <path
-            d="M175 126 V147"
-            markerEnd="url(#radio-arrow)"
+          <FlowNode
+            id="save_notes"
+            activeNode={activeNode}
+            complete={complete}
           />
-          <path
-            d="M193 108 H306 V463 H212"
-            markerEnd="url(#radio-arrow)"
+          <FlowNode
+            id="save_events"
+            activeNode={activeNode}
+            complete={complete}
           />
-          <path
-            d="M175 174 V185"
-            markerEnd="url(#radio-arrow)"
+          <FlowNode
+            id="curate_ui"
+            activeNode={activeNode}
+            complete={complete}
           />
-          <path
-            d="M175 212 V223"
-            markerEnd="url(#radio-arrow)"
+          <FlowNode
+            id="approve"
+            activeNode={activeNode}
+            complete={complete}
           />
-          <path
-            d="M175 250 V261"
-            markerEnd="url(#radio-arrow)"
+          <FlowNode
+            id="speak"
+            activeNode={activeNode}
+            complete={complete}
           />
-          <path
-            d="M175 288 V299"
-            markerEnd="url(#radio-arrow)"
-          />
-          <path
-            d="M175 326 V337"
-            markerEnd="url(#radio-arrow)"
-          />
-          <path
-            d="M175 364 V378"
-            markerEnd="url(#radio-arrow)"
-          />
-          <path
-            d="M193 396 H212 V463"
-            markerEnd="url(#radio-arrow)"
-          />
-          <path
-            d="M157 396 H32 V27 H138"
-            markerEnd="url(#radio-arrow)"
-          />
-          <text
-            x="54"
-            y="103"
-          >
-            okno trwa
-          </text>
-          <text
-            x="184"
-            y="139"
-          >
-            interwał lub EOF + tekst
-          </text>
-          <text
-            x="225"
-            y="101"
-          >
-            EOF bez tekstu
-          </text>
-          <text
-            x="219"
-            y="388"
-          >
-            EOF
-          </text>
-          <text
-            x="39"
-            y="414"
-          >
-            źródło live · następna porcja
-          </text>
-        </g>
-        <FlowNode
-          id="capture"
-          activeNode={activeNode}
-          complete={complete}
-        />
-        <FlowNode
-          id="transcribe"
-          activeNode={activeNode}
-          complete={complete}
-        />
-        <FlowNode
-          id="summarize"
-          activeNode={activeNode}
-          complete={complete}
-        />
-        <FlowNode
-          id="save_notes"
-          activeNode={activeNode}
-          complete={complete}
-        />
-        <FlowNode
-          id="save_events"
-          activeNode={activeNode}
-          complete={complete}
-        />
-        <FlowNode
-          id="curate_ui"
-          activeNode={activeNode}
-          complete={complete}
-        />
-        <FlowNode
-          id="approve"
-          activeNode={activeNode}
-          complete={complete}
-        />
-        <FlowNode
-          id="speak"
-          activeNode={activeNode}
-          complete={complete}
-        />
-        <g className="radio-flow-condition">
-          <polygon points="175,90 193,108 175,126 157,108" />
-          <text
-            x="175"
-            y="111"
-          >
-            okno?
-          </text>
-        </g>
-        <g className="radio-flow-condition">
-          <polygon points="175,378 193,396 175,414 157,396" />
-          <text
-            x="175"
-            y="399"
-          >
-            EOF?
-          </text>
-        </g>
-        <g className={`radio-flow-end${complete ? "is-done" : ""}`}>
-          <rect
-            x="138"
-            y="450"
-            width="74"
-            height="27"
-            rx="9"
-          />
-          <text
-            x="175"
-            y="468"
-          >
-            Koniec
-          </text>
+          <g className="radio-flow-condition">
+            <polygon points="175,90 193,108 175,126 157,108" />
+            <text
+              x="175"
+              y="111"
+            >
+              okno?
+            </text>
+          </g>
+          <g className="radio-flow-condition">
+            <polygon points="175,378 193,396 175,414 157,396" />
+            <text
+              x="175"
+              y="399"
+            >
+              EOF?
+            </text>
+          </g>
+          <g className={`radio-flow-end${complete ? " is-done" : ""}`}>
+            <rect
+              x="138"
+              y="450"
+              width="74"
+              height="27"
+              rx="9"
+            />
+            <text
+              x="175"
+              y="468"
+            >
+              Koniec
+            </text>
+          </g>
         </g>
       </svg>
       <div className="radio-flow-legend">
@@ -601,7 +603,9 @@ export function RadioDashboard({
     let disposed = false;
     const loadRecordings = async () => {
       try {
-        const response = await fetch("/api/radio/sources", { cache: "no-store" });
+        const response = await fetch("/api/radio/sources", {
+          cache: "no-store",
+        });
         const result = await response.json();
         if (!response.ok) {
           throw new Error(
@@ -611,7 +615,9 @@ export function RadioDashboard({
         if (!disposed) {
           const available = result.recordings as RadioRecording[];
           setRecordings(available);
-          setSelectedRecording((current) => current || available[0]?.name || "");
+          setSelectedRecording(
+            (current) => current || available[0]?.name || "",
+          );
         }
       } catch (caught) {
         if (!disposed) {

@@ -195,7 +195,6 @@ def page(db_path: Path, refresh_s: int) -> str:
     return f"""<!doctype html>
 <html lang="pl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="{refresh_s}">
 <title>Radio Agent — Dashboard</title>
 <style>
 body {{ font-family: system-ui,sans-serif; margin:0; background:#eef3f7; color:#17212b }}
@@ -210,6 +209,11 @@ main {{ max-width:1100px; margin:auto; padding:20px }}
 .columns {{ display:grid; grid-template-columns:1fr 1fr; gap:16px }}
 .audit {{ background:white; border-radius:10px; padding:12px 28px }}
 @media(max-width:760px) {{ .grid,.columns {{ grid-template-columns:1fr }} }}
+.workspace {{ display:grid; grid-template-columns:minmax(0,1.15fr) minmax(360px,.85fr); gap:16px; align-items:start }}
+.chat-panel {{ position:sticky; top:12px; background:white; border-radius:10px; padding:12px; box-shadow:0 1px 4px #0001 }}
+.chat-panel iframe {{ width:100%; height:calc(100vh - 145px); min-height:560px; border:1px solid #d5dee7; border-radius:8px; background:white }}
+.chat-panel .chat-link {{ display:block; margin-bottom:8px; color:#315f91 }}
+@media(max-width:980px) {{ .workspace {{ grid-template-columns:1fr }} .chat-panel {{ position:static }} .chat-panel iframe {{ height:720px }} }}
 </style></head><body>
 <header><h1>Radio Agent — zdarzenia kryzysowe</h1><small>Ostatnia aktualizacja: {_esc(_time(data["generated_at"]))}</small></header>
 <main>
@@ -219,9 +223,17 @@ main {{ max-width:1100px; margin:auto; padding:20px }}
 <article class="card stat"><b>{counts["events"]}</b><div>zdarzeń</div></article>
 </section>
 <p>Notatki: <b>{counts["notes"]}</b> · raporty: <b>{counts["event_reports"]}</b> · audyt: <b class="{status_class}">{status}</b> ({integrity["total"]} wpisów)</p>
+<div class="workspace">
+<div>
 <div class="columns"><section><h2>Zdarzenia</h2>{"".join(events) or "<p>Brak zdarzeń.</p>"}</section>
 <section><h2>Notatki</h2>{"".join(notes) or "<p>Brak notatek.</p>"}</section></div>
 <h2>Ostatni audyt</h2><ul class="audit">{"".join(audit) or "<li>Brak wpisów.</li>"}</ul>
+</div>
+<aside class="chat-panel">
+<a class="chat-link" href="http://localhost:3000" target="_blank" rel="noopener">Otwórz Chat UI w osobnej karcie ↗</a>
+<iframe src="http://localhost:3000" title="Agent Chat UI"></iframe>
+</aside>
+</div>
 </main></body></html>"""
 
 

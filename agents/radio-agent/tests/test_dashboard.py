@@ -42,7 +42,7 @@ def test_dashboard_payload_and_audit(tmp_path):
     html = page(db, refresh_s=5)
     assert "Radio Agent — zdarzenia kryzysowe" in html
     assert "Pożar" in html
-    assert 'http-equiv="refresh"' in html
+    assert '<iframe src="http://localhost:3000"' in html
 
 
 def test_dashboard_missing_database_is_safe(tmp_path):

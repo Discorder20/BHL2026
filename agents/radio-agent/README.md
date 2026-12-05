@@ -99,6 +99,27 @@ PYTHONPATH=src:.. uv run --project .. langgraph dev --config langgraph.json
 PYTHONPATH=src:.. uv run --project .. pytest
 ```
 
+## Oddzielne serwery LangGraph
+
+Graf `radio` i czat `agent` można uruchamiać jako osobne serwery. Dzięki temu nasłuch nie zajmuje
+workera potrzebnego przez Chat UI.
+
+W pierwszym terminalu uruchom czat na porcie `2024`:
+
+```bash
+cd agents/radio-agent
+PYTHONPATH=src:.. uv run --project .. langgraph dev --config langgraph-agent.json --port 2024
+```
+
+W drugim terminalu uruchom nasłuch na porcie `2025`:
+
+```bash
+cd agents/radio-agent
+PYTHONPATH=src:.. uv run --project .. langgraph dev --config langgraph-radio.json --port 2025
+```
+
+Chat UI pozostaje pod `http://localhost:3000`, dashboard pod `http://127.0.0.1:8765`.
+
 ## Dashboard obok chat UI
 
 Dashboard jest osobną, read-only stroną WWW. Nie zastępuje czatu — chat UI nadal służy do pytań,

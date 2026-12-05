@@ -1,10 +1,9 @@
 import pytest
 from pydantic import ValidationError
-from starlette.testclient import TestClient
-
 from radio_agent.store import Store
 from radio_agent.ui_agent import DynamicScreen, UIBlock
 from radio_agent.webapp import app
+from starlette.testclient import TestClient
 
 
 def test_dynamic_screen_and_preferences_persist(tmp_path):

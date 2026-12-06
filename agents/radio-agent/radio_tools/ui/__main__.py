@@ -4,8 +4,9 @@ import argparse
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
-from radio_tools import procedures
+from radio_tools import files, procedures
 
 HERE = Path(__file__).resolve().parent
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"), "/draw.js": ("draw.js", "application/javascript; charset=utf-8")}
@@ -17,14 +18,23 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self) -> None:  # noqa: N802
-        path = self.path.split("?")[0]
+        path = unquote(urlsplit(self.path).path)
         if path in STATIC:
             name, ctype = STATIC[path]
             return self._send(200, (HERE / name).read_bytes(), ctype)
+        if path.startswith("/illustrations/"):
+            try:
+                body, ctype = files.read_illustration(path.removeprefix("/illustrations/"))
+            except (FileNotFoundError, PermissionError):
+                return self._send(404, b"not found", "text/plain")
+            except ValueError:
+                return self._send(413, b"illustration too large", "text/plain")
+            return self._send(200, body, ctype)
         if path == "/state.json":
             return self._send(200, json.dumps(procedures._read_state(), ensure_ascii=False).encode(), "application/json")
         self._send(404, b"not found", "text/plain")

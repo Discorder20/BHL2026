@@ -2,6 +2,7 @@
 
 import { ensureToolCallsHaveResponses } from "@/lib/ensure-tool-responses";
 import { useStreamContext } from "@/providers/Stream";
+import { MarkdownText } from "@/components/thread/markdown-text";
 import type { Message } from "@langchain/langgraph-sdk";
 import { LoaderCircle, MessageSquare, Plus, Send, Square } from "lucide-react";
 import { useQueryState } from "nuqs";
@@ -332,7 +333,12 @@ export function OrchestratorChat({
                       ? toolLabel(String(message.name || "Narzędzie"))
                       : "Orkiestrator"}
                 </span>
-                {text && <p>{text}</p>}
+                {text &&
+                  (message.type === "ai" ? (
+                    <MarkdownText>{text}</MarkdownText>
+                  ) : (
+                    <p>{text}</p>
+                  ))}
                 {calls.length > 0 && (
                   <p className="crisis-agent-message-activity">
                     {calls.map((call) => toolLabel(call.name)).join(" · ")}

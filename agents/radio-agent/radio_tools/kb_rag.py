@@ -11,6 +11,7 @@ import os
 import re
 import sqlite3
 from pathlib import Path
+from urllib.parse import quote
 
 from radio_tools.common import DATA, ROOT, audited, norm, tokens
 
@@ -114,7 +115,17 @@ def _images(file: str, body: str) -> list[dict]:
     for alt, src in IMG_RE.findall(body):
         p = ((root / file).parent / src).resolve()
         if p.is_file() and p.is_relative_to(root) and p.suffix.lower() in IMG_EXT:
-            out.append({"plik": p.relative_to(root).as_posix(), "opis": alt, "markdown": f"![{alt}]({p})"})
+            rel = p.relative_to(root).as_posix()
+            base_url = os.environ.get(
+                "KB_ILLUSTRATION_URL", "http://127.0.0.1:8765/illustrations"
+            ).rstrip("/")
+            out.append(
+                {
+                    "plik": rel,
+                    "opis": alt,
+                    "markdown": f"![{alt}]({base_url}/{quote(rel, safe='/')})",
+                }
+            )
     return out
 
 
@@ -129,8 +140,8 @@ def kb_search(pytanie: str, k: int = 4, min_pokrycie: float = 0.5) -> dict:
     """Szuka w lokalnej bazie wiedzy (procedury, pierwsza pomoc, instrukcje).
 
     Zwraca fragmenty z polem `cytat` ("[plik#sekcja]"), które MUSISZ przepisać w odpowiedzi.
-    Jeśli fragment ma pole `rysunki` (instrukcja rysunkowa), dołącz do odpowiedzi jego `markdown` i opisz rysunek słowami (`opis`);
-    gdy interfejs nie wyświetli obrazu, `kb_get_illustration` zwraca go jako base64. Rysunku nie ma — nie wymyślaj go.
+    Jeśli fragment ma pole `rysunki`, dołącz dokładne pole `markdown` do odpowiedzi czatu; link prowadzi do lokalnego panelu.
+    Nie wklejaj base64 ani data URI do odpowiedzi tekstowej. Rysunku nie ma — nie wymyślaj go.
     found=false => w bazie nie ma odpowiedzi; nie podawaj procedury z pamięci modelu.
     min_pokrycie: jaka część istotnych słów pytania musi wystąpić we fragmencie (0..1).
     """

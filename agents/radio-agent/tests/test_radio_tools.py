@@ -204,8 +204,11 @@ def test_illustrations(env, monkeypatch, tmp_path):
 
     r = k.kb_search("uciskanie klatki piersiowej resuscytacja")["wyniki"][0]
     assert r["cytat"].startswith("[pierwsza_pomoc.md#Resuscytacja") and r["rysunki"][0]["plik"] == "img/cpr_uciskanie.svg"
+    assert r["rysunki"][0]["markdown"].startswith(
+        "![Układ rąk"
+    ) and "(http://127.0.0.1:8765/illustrations/" in r["rysunki"][0]["markdown"]
     assert "[rysunek: Układ rąk" in r["fragment"] and "![" not in r["fragment"]
-    assert Path(r["rysunki"][0]["markdown"].split("(")[1].rstrip(")")).is_file()
+    assert (kb / r["rysunki"][0]["plik"]).is_file()
     # sekcja bez rysunków / z nieistniejącymi lub niebezpiecznymi — brak pola `rysunki`
     assert "rysunki" not in k.kb_search("wyciek gazu zawór")["wyniki"][0]
     assert {i["plik"] for i in files.kb_list_illustrations("agregat")} == {"img/agregat_na_zewnatrz.svg"}
@@ -263,6 +266,9 @@ def test_ui_server(env, monkeypatch):
         get = lambda p: urllib.request.urlopen(base + p).read().decode()
         assert json.loads(get("/state.json")) == {}
         assert "Panel operatora" in get("/") and "renderScene" in get("/draw.js")
+        image = urllib.request.urlopen(base + "/illustrations/img/cpr_uciskanie.svg")
+        assert image.headers.get_content_type() == "image/svg+xml"
+        assert image.read().lstrip().startswith(b"<svg")
         pr.show_procedure("krwawienie")
         st = json.loads(get("/state.json"))
         assert st["tytul"] == "Silne krwawienie" and st["cytat_ok"]

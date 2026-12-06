@@ -27,6 +27,7 @@ services:
       RADIO_DB: /app/agents/radio-agent/data/radio.db
       RADIO_PROCEDURES_DB: /app/agents/radio-agent/data/procedures.db
       RADIO_BACKUP_LOCAL_DIR: /app/agents/radio-agent/data/backups
+      KB_ILLUSTRATION_URL: http://127.0.0.1:8765/illustrations
       LLM_BASE_URL: http://llm-proxy:4000/v1
       RADIO_SPEAK: "false"
     networks:
@@ -93,6 +94,7 @@ services:
     environment:
       PYTHONPATH: /app/agents/orchestrator/src:/app/agents/crisis-agent/src:/app/agents/ui-agent/src:/app/agents/radio-agent:/app/agents
       RADIO_DB: /app/agents/radio-agent/data/radio.db
+      KB_ILLUSTRATION_URL: http://127.0.0.1:8765/illustrations
       LLM_BASE_URL: http://llm-proxy:4000/v1
     networks:
       - default

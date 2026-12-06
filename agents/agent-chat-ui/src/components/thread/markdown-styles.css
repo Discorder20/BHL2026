@@ -43,3 +43,11 @@
 .markdown-content tr:nth-child(even) {
   background-color: #f9f9f9;
 }
+
+.markdown-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.75rem 0;
+  border-radius: 0.5rem;
+}

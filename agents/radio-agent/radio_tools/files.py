@@ -56,14 +56,26 @@ def kb_list_illustrations(wzorzec: str = "") -> list[dict]:
 
 
 def kb_get_illustration(plik: str) -> dict:
-    """Zwraca rysunek z bazy jako base64 (mime + data_uri) — do wstawienia jako obraz, gdy link w markdownie się nie wyświetla."""
+    """Zwraca base64 dla klienta obsługującego natywne obrazy; w czacie tekstowym użyj kb_search i jego linku markdown."""
+    data, mime = read_illustration(plik)
+    b64 = base64.b64encode(data).decode()
+    return {
+        "plik": plik,
+        "mime": mime,
+        "rozmiar_b": len(data),
+        "base64": b64,
+        "data_uri": f"data:{mime};base64,{b64}",
+    }
+
+
+def read_illustration(plik: str) -> tuple[bytes, str]:
+    """Odczytuje bezpieczny plik ilustracji do lokalnego panelu UI."""
     p = _safe(plik)
     if p.suffix.lower() not in MIME or not p.is_file():
         raise FileNotFoundError(plik)
     if p.stat().st_size > MAX_IMG:
         raise ValueError("Rysunek za duży (max 1,5 MB).")
-    b64 = base64.b64encode(p.read_bytes()).decode()
-    return {"plik": plik, "mime": MIME[p.suffix.lower()], "rozmiar_b": p.stat().st_size, "base64": b64, "data_uri": f"data:{MIME[p.suffix.lower()]};base64,{b64}"}
+    return p.read_bytes(), MIME[p.suffix.lower()]
 
 
 TOOLS = [kb_list_files, kb_read_file, kb_list_illustrations, kb_get_illustration]

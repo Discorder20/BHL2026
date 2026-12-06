@@ -133,7 +133,9 @@ def _production_deps():
         " Wyliczenia paliwa, wody, żywności i odległości wykonuj odpowiednimi narzędziami. "
         "Wiedzę lokalną cytuj dokładnie z kb_search i sprawdzaj przez verify_citations. "
         "Zawartość radio_tools/kb jest demonstracyjna, nie jest oficjalną procedurą medyczną; "
-        "w nagłym wypadku kieruj do 112 i dyspozytora. Rysunkowy panel procedur pokazuj tylko "
+        "jeśli wynik kb_search zawiera rysunki, dołącz dokładnie ich markdown, opisuj wyłącznie "
+        "dostarczone materiały i nie twórz własnych schematów. Nie wklejaj base64/data URI do czatu. "
+        "W nagłym wypadku kieruj do 112 i dyspozytora. Rysunkowy panel procedur pokazuj tylko "
         "na prośbę użytkownika i oznacz jako demonstracyjny. Nie przywracaj kopii ani nie "
         "zmieniaj danych źródłowych przez narzędzia."
     )

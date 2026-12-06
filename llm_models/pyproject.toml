@@ -1,0 +1,31 @@
+[build-system]
+requires = ["uv_build>=0.11.0,<0.12"]
+build-backend = "uv_build"
+
+[project]
+name = "llm-models"
+version = "0.5.0"
+description = "Współdzielony rejestr modeli LLM dla wszystkich projektów"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    { name = "Krzysztof Rutkowski" },
+]
+dependencies = []
+
+[project.optional-dependencies]
+litellm = ["litellm"]
+langchain = ["litellm", "langchain-litellm"]
+proxy = ["litellm[proxy]", "pyyaml"]
+
+[project.scripts]
+llm-models-proxy = "llm_models.proxy:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=7.0",
+    "litellm",
+    "langchain-litellm",
+    "litellm[proxy]",
+    "pyyaml",
+]

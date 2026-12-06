@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 300" font-family="sans-serif" font-size="13">
+  <rect width="520" height="300" fill="#fff"/>
+  <line x1="10" y1="250" x2="510" y2="250" stroke="#999" stroke-width="3"/>
+  <!-- budynek -->
+  <rect x="30" y="110" width="190" height="140" fill="#f4efe6" stroke="#333" stroke-width="2"/>
+  <polygon points="20,110 125,50 230,110" fill="#c98b6b" stroke="#333" stroke-width="2"/>
+  <rect x="55" y="150" width="40" height="40" fill="#cfe8ff" stroke="#333" stroke-width="2"/>
+  <rect x="150" y="190" width="40" height="60" fill="#8a6a4f" stroke="#333" stroke-width="2"/>
+  <!-- agregat na zewnątrz -->
+  <rect x="380" y="206" width="90" height="44" rx="6" fill="#e0b400" stroke="#333" stroke-width="2"/>
+  <text x="392" y="233" font-weight="bold">AGREGAT</text>
+  <!-- spaliny w kierunku od budynku -->
+  <path d="M470 220 q16 -8 30 0 M470 232 q16 -8 30 0" fill="none" stroke="#777" stroke-width="3"/>
+  <text x="470" y="198" fill="#777" text-anchor="middle">spaliny (czad)</text>
+  <!-- odległość -->
+  <line x1="230" y1="268" x2="380" y2="268" stroke="#d9534f" stroke-width="2"/>
+  <polygon points="230,268 242,263 242,273" fill="#d9534f"/><polygon points="380,268 368,263 368,273" fill="#d9534f"/>
+  <text x="246" y="286" fill="#d9534f">daleko od okien i drzwi (kilka metrów)</text>
+  <text x="20" y="22" font-weight="bold">Agregat prądotwórczy: tylko na zewnątrz (schemat poglądowy)</text>
+  <text x="20" y="40">Nigdy w garażu, piwnicy ani w pomieszczeniu zamkniętym.</text>
+</svg>

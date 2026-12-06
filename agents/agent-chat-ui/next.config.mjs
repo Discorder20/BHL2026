@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  devIndicators: false,
   // ws (via langsmith/sandbox's exec/streaming path) relies on native
   // bufferutil/utf-8-validate bindings that webpack mis-bundles for server
   // routes — keep it external so Node's own require loads it instead.

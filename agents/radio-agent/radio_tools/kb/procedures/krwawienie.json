@@ -1,0 +1,167 @@
+{
+ "tytul": "Silne krwawienie",
+ "zrodlo": "pierwsza_pomoc.md#Silne krwawienie",
+ "kroki": [
+  {
+   "tytul": "Uciskaj ranę bezpośrednio",
+   "tekst": "Uciskaj ranę bezpośrednio, mocno, gazą lub czystą tkaniną.",
+   "scena": [
+    {
+     "t": "konczyna",
+     "x": 50,
+     "y": 150,
+     "w": 420,
+     "h": 50,
+     "rana": [
+      260,
+      175
+     ]
+    },
+    {
+     "t": "dlon",
+     "x": 260,
+     "y": 146
+    },
+    {
+     "t": "strzalka",
+     "od": [
+      260,
+      70
+     ],
+     "do": [
+      260,
+      128
+     ],
+     "kolor": "red"
+    },
+    {
+     "t": "tekst",
+     "x": 280,
+     "y": 84,
+     "tresc": "mocny ucisk",
+     "rozmiar": 22,
+     "gruby": true,
+     "kolor": "red"
+    }
+   ]
+  },
+  {
+   "tytul": "Nie zdejmuj opatrunku",
+   "tekst": "Nie zdejmuj przesiąkniętego opatrunku — dokładaj kolejny.",
+   "scena": [
+    {
+     "t": "konczyna",
+     "x": 50,
+     "y": 150,
+     "w": 420,
+     "h": 50,
+     "rana": [
+      260,
+      175
+     ]
+    },
+    {
+     "t": "opatrunek",
+     "x": 232,
+     "y": 142,
+     "w": 56,
+     "h": 66
+    },
+    {
+     "t": "opatrunek",
+     "x": 240,
+     "y": 128,
+     "w": 56,
+     "h": 66
+    },
+    {
+     "t": "tekst",
+     "x": 260,
+     "y": 96,
+     "tresc": "przesiąka? dołóż kolejny",
+     "rozmiar": 20,
+     "gruby": true,
+     "kotwica": "middle"
+    }
+   ]
+  },
+  {
+   "tytul": "Opaska uciskowa — wyjątek",
+   "tekst": "Opaskę stosuj tylko na kończynie przy krwawieniu zagrażającym życiu, gdy ucisk nie pomaga.",
+   "scena": [
+    {
+     "t": "konczyna",
+     "x": 50,
+     "y": 150,
+     "w": 420,
+     "h": 50,
+     "rana": [
+      330,
+      175
+     ]
+    },
+    {
+     "t": "opaska",
+     "x": 160,
+     "y": 142,
+     "w": 30,
+     "h": 66
+    },
+    {
+     "t": "okrag",
+     "x": 175,
+     "y": 175,
+     "r": 48
+    },
+    {
+     "t": "tekst",
+     "x": 260,
+     "y": 96,
+     "tresc": "tylko kończyna\ntylko gdy ucisk nie pomaga",
+     "rozmiar": 20,
+     "gruby": true,
+     "kotwica": "middle"
+    }
+   ]
+  },
+  {
+   "tytul": "Zapisz godzinę założenia",
+   "tekst": "Zapisz godzinę założenia opaski.",
+   "scena": [
+    {
+     "t": "konczyna",
+     "x": 50,
+     "y": 170,
+     "w": 420,
+     "h": 46,
+     "rana": [
+      330,
+      193
+     ]
+    },
+    {
+     "t": "opaska",
+     "x": 160,
+     "y": 162,
+     "w": 30,
+     "h": 62
+    },
+    {
+     "t": "ikona",
+     "nazwa": "zegar",
+     "x": 260,
+     "y": 90
+    },
+    {
+     "t": "tekst",
+     "x": 310,
+     "y": 98,
+     "tresc": "zapisz godzinę",
+     "rozmiar": 22,
+     "gruby": true
+    }
+   ]
+  }
+ ],
+ "id": "krwawienie"
+}

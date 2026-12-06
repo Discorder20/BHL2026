@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel operatora — kroki procedury</title>
+<style>
+  :root { --bg:#101214; --card:#1b1f23; --ink:#f2f4f5; --mute:#9aa4ab; --ok:#2fd27f; --bad:#ff5d52; --acc:#ffc83d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, "Segoe UI", sans-serif; min-height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; gap:16px; align-items:center; justify-content:space-between; padding:14px 22px; border-bottom:1px solid #2a3036; }
+  h1 { font-size:20px; margin:0; font-weight:650; }
+  .src { font-size:14px; color:var(--mute); }
+  .src b { color:var(--ok); } .src.bad b { color:var(--bad); }
+  main { flex:1; display:grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr); gap:22px; padding:22px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .scene { background:var(--card); border-radius:18px; padding:14px; display:flex; align-items:center; }
+  .scene svg { width:100%; height:auto; display:block; }
+  .info { display:flex; flex-direction:column; gap:16px; }
+  .stepno { color:var(--acc); font-weight:700; letter-spacing:.06em; font-size:15px; }
+  .title { font-size:clamp(26px,3.2vw,40px); font-weight:750; line-height:1.15; }
+  .text { font-size:clamp(18px,2vw,24px); line-height:1.4; color:#dfe5e8; }
+  .next { color:var(--mute); font-size:16px; }
+  .dots { display:flex; gap:8px; flex-wrap:wrap; }
+  .dot { width:14px; height:14px; border-radius:50%; background:#34404a; border:0; padding:0; cursor:pointer; }
+  .dot.on { background:var(--acc); } .dot.done { background:var(--ok); }
+  .nav { display:flex; gap:12px; margin-top:auto; }
+  button.big { flex:1; font-size:22px; font-weight:700; padding:18px; border-radius:14px; border:0; cursor:pointer; background:#2b333a; color:var(--ink); }
+  button.big.primary { background:var(--acc); color:#1a1400; }
+  button.big:disabled { opacity:.35; cursor:default; }
+  .metro { display:none; align-items:center; gap:14px; background:var(--card); border-radius:14px; padding:12px 16px; }
+  .metro.on { display:flex; }
+  .pulse { width:34px; height:34px; border-radius:50%; background:var(--bad); animation: p var(--period,.55s) infinite ease-out; }
+  @keyframes p { 0% { transform:scale(1.25); opacity:1 } 100% { transform:scale(.7); opacity:.35 } }
+  .metro label { color:var(--mute); font-size:14px; margin-left:auto; display:flex; gap:6px; align-items:center; }
+  .empty { margin:auto; color:var(--mute); font-size:22px; text-align:center; grid-column:1/-1; }
+  .conn { font-size:13px; } .conn.off { color:var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="ptitle">Panel operatora</h1>
+  <div class="src" id="src"></div>
+  <div class="conn" id="conn">●</div>
+</header>
+<main id="main"><div class="empty">Czekam na procedurę od agenta…<br><small>(agent wywołuje show_procedure)</small></div></main>
+<script src="/draw.js"></script>
+<script>
+let st = {}, ver = 0, krok = 1, beepTimer = null, ctx = null;
+const $ = (id) => document.getElementById(id);
+
+function metro(bpm) {
+  clearInterval(beepTimer);
+  const el = $("metro"); if (!el) return;
+  el.classList.toggle("on", !!bpm);
+  if (!bpm) return;
+  el.style.setProperty("--period", (60 / bpm) + "s");
+  if ($("beep") && $("beep").checked) {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    beepTimer = setInterval(() => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.value = .08; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + .05); }, 60000 / bpm);
+  }
+}
+
+function render() {
+  const main = $("main");
+  if (!st.kroki || !st.kroki.length) return;
+  const k = st.kroki[krok - 1], n = st.kroki.length;
+  $("ptitle").textContent = st.tytul;
+  $("src").className = "src" + (st.cytat_ok ? "" : " bad");
+  $("src").innerHTML = "Źródło: [" + st.zrodlo.replace(/[<>&]/g, "") + "] — <b>" + (st.cytat_ok ? "zweryfikowane ✓" : "BRAK W BAZIE ✗") + "</b>";
+  main.innerHTML = `
+    <section class="scene">${Draw.renderScene(k.scena)}</section>
+    <section class="info">
+      <div class="stepno">KROK ${krok} / ${n}</div>
+      <div class="title"></div>
+      <div class="text"></div>
+      <div class="metro" id="metro"><div class="pulse"></div><div><b>${k.metronom || ""}</b> / min</div><label><input type="checkbox" id="beep"> dźwięk</label></div>
+      <div class="next"></div>
+      <div class="dots">${st.kroki.map((_, i) => `<button class="dot ${i + 1 === krok ? "on" : i + 1 < krok ? "done" : ""}" data-k="${i + 1}" aria-label="krok ${i + 1}"></button>`).join("")}</div>
+      <div class="nav"><button class="big" id="prev" ${krok <= 1 ? "disabled" : ""}>← Wstecz</button><button class="big primary" id="next" ${krok >= n ? "disabled" : ""}>Dalej →</button></div>
+    </section>`;
+  main.querySelector(".title").textContent = k.tytul;
+  main.querySelector(".text").textContent = k.tekst;
+  main.querySelector(".next").textContent = krok < n ? "Następnie: " + st.kroki[krok].tytul : "To ostatni krok.";
+  $("prev").onclick = () => go(krok - 1); $("next").onclick = () => go(krok + 1);
+  main.querySelectorAll(".dot").forEach((d) => (d.onclick = () => go(+d.dataset.k)));
+  if ($("beep")) $("beep").onchange = () => metro(k.metronom);
+  metro(k.metronom);
+}
+
+function go(n) {
+  if (!st.kroki) return;
+  krok = Math.max(1, Math.min(st.kroki.length, n));
+  render();
+  fetch("/krok", { method: "POST", body: JSON.stringify({ krok }) }).catch(() => {});
+}
+
+async function poll() {
+  try {
+    const s = await (await fetch("/state.json", { cache: "no-store" })).json();
+    if (s.wersja && s.wersja !== ver) { ver = s.wersja; st = s; krok = s.krok || 1; render(); }
+    $("conn").className = "conn"; $("conn").textContent = "● połączono";
+  } catch (e) { $("conn").className = "conn off"; $("conn").textContent = "● brak połączenia z silnikiem"; }
+}
+document.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(krok + 1); } if (e.key === "ArrowLeft") go(krok - 1); });
+poll(); setInterval(poll, 1000);
+</script>
+</body>
+</html>

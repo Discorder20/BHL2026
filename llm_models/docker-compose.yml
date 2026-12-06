@@ -1,0 +1,16 @@
+services:
+  llm-proxy:
+    build: .
+    image: llm-models-proxy:${LLM_MODELS_VERSION:-latest}
+    container_name: llm-proxy
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # tylko localhost hosta; zmień na "4000:4000", jeśli ma być w LAN
+      - "127.0.0.1:${PROXY_PORT:-4000}:4000"
+    networks: [llm-net]
+
+networks:
+  # tworzona przez ten compose; inne projekty dołączają jako "external: true"
+  llm-net:
+    name: llm-net

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2, MessageSquare, Radio, RefreshCw } from "lucide-react";
+import { Loader2, MessageSquare, Radio, RefreshCw, X } from "lucide-react";
 import { OrchestratorChat } from "@/components/orchestrator-chat";
 import {
   type TranscriptSegment,
@@ -58,6 +58,7 @@ export default function HomePage() {
   const [orchestratorPrompt, setOrchestratorPrompt] = useState<string | null>(
     null,
   );
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -291,6 +292,7 @@ export default function HomePage() {
 
             <section
               className="agent-home-chat"
+              id="orchestrator"
               aria-label="Orkiestrator"
             >
               <h3 className="agent-home-chat-heading">
@@ -318,6 +320,7 @@ export default function HomePage() {
 
           <section
             className="agent-home-radio-panel"
+            id="radio-radar"
             aria-label="Radio Radar"
           >
             <h2 className="agent-home-radio-heading">Radio Radar</h2>
@@ -375,6 +378,105 @@ export default function HomePage() {
           </section>
         </div>
       </main>
+      <div className="agent-project-shortcuts">
+        {projectMenuOpen && (
+          <nav
+            className="agent-project-shortcuts-menu"
+            id="agent-project-shortcuts-menu"
+            aria-label="Skróty Radio Radar"
+          >
+            <p className="agent-project-shortcuts-title">Skróty Radio Radar</p>
+            <Link
+              className="agent-project-shortcuts-item"
+              href="/radio-agent"
+              onClick={() => setProjectMenuOpen(false)}
+            >
+              <Radio
+                className="size-4"
+                aria-hidden="true"
+              />
+              <span className="agent-project-shortcuts-copy">
+                <strong>Otwórz nasłuch</strong>
+                <small>Przejdź do sterowania radiem</small>
+              </span>
+            </Link>
+            <button
+              className="agent-project-shortcuts-item"
+              type="button"
+              disabled={isUpdatingScreen}
+              onClick={() => {
+                setProjectMenuOpen(false);
+                updateScreen();
+              }}
+            >
+              <RefreshCw
+                className="size-4"
+                aria-hidden="true"
+              />
+              <span className="agent-project-shortcuts-copy">
+                <strong>
+                  {uiScreen
+                    ? "Odśwież dynamiczny ekran"
+                    : "Utwórz dynamiczny ekran"}
+                </strong>
+                <small>Poproś UI Agenta o aktualizację</small>
+              </span>
+            </button>
+            <a
+              className="agent-project-shortcuts-item"
+              href="#orchestrator"
+              onClick={() => setProjectMenuOpen(false)}
+            >
+              <MessageSquare
+                className="size-4"
+                aria-hidden="true"
+              />
+              <span className="agent-project-shortcuts-copy">
+                <strong>Czat z Orkiestratorem</strong>
+                <small>Zadaj pytanie lub wydaj polecenie</small>
+              </span>
+            </a>
+            <a
+              className="agent-project-shortcuts-item"
+              href="#radio-radar"
+              onClick={() => setProjectMenuOpen(false)}
+            >
+              <Radio
+                className="size-4"
+                aria-hidden="true"
+              />
+              <span className="agent-project-shortcuts-copy">
+                <strong>Podsumowanie radia</strong>
+                <small>Sprawdź status i etapy analizy</small>
+              </span>
+            </a>
+          </nav>
+        )}
+        <button
+          className="agent-project-shortcuts-trigger"
+          type="button"
+          aria-label={
+            projectMenuOpen
+              ? "Zamknij skróty Radio Radar"
+              : "Skróty Radio Radar"
+          }
+          aria-expanded={projectMenuOpen}
+          aria-controls="agent-project-shortcuts-menu"
+          onClick={() => setProjectMenuOpen((open) => !open)}
+        >
+          {projectMenuOpen ? (
+            <X
+              className="size-5"
+              aria-hidden="true"
+            />
+          ) : (
+            <Radio
+              className="size-5"
+              aria-hidden="true"
+            />
+          )}
+        </button>
+      </div>
     </div>
   );
 }

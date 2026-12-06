@@ -1272,6 +1272,106 @@ body {
   background: #e7ede3;
 }
 
+.agent-project-shortcuts {
+  position: fixed;
+  z-index: 60;
+  bottom: 18px;
+  left: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.agent-project-shortcuts-menu {
+  display: grid;
+  width: min(280px, calc(100vw - 36px));
+  gap: 4px;
+  border: 1px solid #d8d5ca;
+  border-radius: 10px;
+  background: #fbf9f4;
+  padding: 8px;
+  box-shadow: 0 12px 32px rgb(34 35 30 / 0.18);
+}
+
+.agent-project-shortcuts-title {
+  margin: 0;
+  padding: 6px 9px 8px;
+  color: #77776d;
+  font-size: 0.65rem;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.agent-project-shortcuts-item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  padding: 9px;
+  color: #454940;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.agent-project-shortcuts-item:hover,
+.agent-project-shortcuts-item:focus-visible {
+  background: #edf1e9;
+  outline: none;
+}
+
+.agent-project-shortcuts-item:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.agent-project-shortcuts-item > svg {
+  flex: 0 0 auto;
+  color: #496d50;
+}
+
+.agent-project-shortcuts-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.agent-project-shortcuts-copy strong {
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.agent-project-shortcuts-copy small {
+  color: #77776d;
+  font-size: 0.64rem;
+}
+
+.agent-project-shortcuts-trigger {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid #3d5d43;
+  border-radius: 50%;
+  background: #496d50;
+  color: #fff;
+  box-shadow: 0 4px 12px rgb(34 35 30 / 0.2);
+  cursor: pointer;
+}
+
+.agent-project-shortcuts-trigger:hover,
+.agent-project-shortcuts-trigger:focus-visible {
+  background: #3d5d43;
+  outline: 2px solid #9bab92;
+  outline-offset: 2px;
+}
+
 .agent-home-content {
   width: min(1200px, 100%);
   margin: 0 auto;
@@ -1612,6 +1712,11 @@ body {
 }
 
 @media (max-width: 760px) {
+  .agent-project-shortcuts {
+    bottom: 12px;
+    left: 12px;
+  }
+
   .agent-home-workspace {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:

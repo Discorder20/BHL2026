@@ -1,0 +1,158 @@
+{
+ "tytul": "Pozycja boczna ustalona",
+ "zrodlo": "pierwsza_pomoc.md#Pozycja boczna ustalona",
+ "kroki": [
+  {
+   "tytul": "Nieprzytomna, ale oddycha",
+   "tekst": "Dotyczy osoby nieprzytomnej, która oddycha normalnie.",
+   "scena": [
+    {
+     "t": "podloga"
+    },
+    {
+     "t": "lezy",
+     "x": 70,
+     "y": 214
+    },
+    {
+     "t": "tekst",
+     "x": 20,
+     "y": 110,
+     "tresc": "nieprzytomna,\nale oddycha normalnie",
+     "rozmiar": 22,
+     "gruby": true
+    }
+   ]
+  },
+  {
+   "tytul": "Dolna ręka wyprostowana",
+   "tekst": "Ułóż osobę na boku: dolna ręka wyprostowana.",
+   "scena": [
+    {
+     "t": "podloga"
+    },
+    {
+     "t": "lezy",
+     "x": 70,
+     "y": 214
+    },
+    {
+     "t": "strzalka",
+     "od": [
+      110,
+      120
+     ],
+     "do": [
+      150,
+      190
+     ]
+    },
+    {
+     "t": "tekst",
+     "x": 20,
+     "y": 110,
+     "tresc": "dolna ręka\nwyprostowana",
+     "rozmiar": 20,
+     "gruby": true
+    }
+   ]
+  },
+  {
+   "tytul": "Górna ręka pod policzek",
+   "tekst": "Górna ręka pod policzkiem.",
+   "scena": [
+    {
+     "t": "podloga"
+    },
+    {
+     "t": "bok",
+     "x": 90,
+     "y": 206
+    },
+    {
+     "t": "okrag",
+     "x": 112,
+     "y": 186,
+     "r": 34
+    },
+    {
+     "t": "tekst",
+     "x": 20,
+     "y": 110,
+     "tresc": "górna ręka\npod policzkiem",
+     "rozmiar": 20,
+     "gruby": true
+    }
+   ]
+  },
+  {
+   "tytul": "Górne kolano zgięte",
+   "tekst": "Górne kolano zgięte.",
+   "scena": [
+    {
+     "t": "podloga"
+    },
+    {
+     "t": "bok",
+     "x": 90,
+     "y": 206
+    },
+    {
+     "t": "okrag",
+     "x": 330,
+     "y": 176,
+     "r": 40
+    },
+    {
+     "t": "tekst",
+     "x": 250,
+     "y": 110,
+     "tresc": "górne kolano zgięte",
+     "rozmiar": 20,
+     "gruby": true
+    }
+   ]
+  },
+  {
+   "tytul": "Głowa odchylona, kontroluj oddech",
+   "tekst": "Głowa lekko odchylona. Kontroluj oddech do przyjazdu pomocy.",
+   "scena": [
+    {
+     "t": "podloga"
+    },
+    {
+     "t": "bok",
+     "x": 90,
+     "y": 206
+    },
+    {
+     "t": "strzalka",
+     "od": [
+      60,
+      150
+     ],
+     "do": [
+      78,
+      184
+     ]
+    },
+    {
+     "t": "tekst",
+     "x": 20,
+     "y": 110,
+     "tresc": "głowa lekko odchylona",
+     "rozmiar": 20,
+     "gruby": true
+    },
+    {
+     "t": "tekst",
+     "x": 20,
+     "y": 262,
+     "tresc": "kontroluj oddech do przyjazdu pomocy",
+     "rozmiar": 18
+    }
+   ]
+  }
+ ],
+ "id": "pozycja_boczna"
+}

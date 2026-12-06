@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -10,6 +11,12 @@ from radio_tools import files, procedures
 
 HERE = Path(__file__).resolve().parent
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"), "/draw.js": ("draw.js", "application/javascript; charset=utf-8")}
+
+
+def initialize_default_procedure() -> None:
+    procedure_id = os.environ.get("UI_DEFAULT_PROCEDURE")
+    if procedure_id and not procedures._read_state():
+        procedures.show_procedure(procedure_id)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -64,6 +71,7 @@ def main() -> None:
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
     args = ap.parse_args()
+    initialize_default_procedure()
     srv = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"Panel operatora: http://{args.host}:{args.port}  (Ctrl+C = stop)")
     srv.serve_forever()

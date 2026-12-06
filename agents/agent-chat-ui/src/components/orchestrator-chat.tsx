@@ -321,6 +321,8 @@ export function OrchestratorChat({
           stream.messages.map((message, index) => {
             const text = messageText(message.content);
             const calls = toolCalls(message);
+            const isAgentMessage =
+              message.type !== "human" && message.type !== "tool";
             return (
               <article
                 className={`radio-chat-message ${message.type === "human" ? "from-user" : message.type === "tool" ? "from-tool" : "from-agent"}`}
@@ -334,7 +336,7 @@ export function OrchestratorChat({
                       : "Orkiestrator"}
                 </span>
                 {text &&
-                  (message.type === "ai" ? (
+                  (isAgentMessage ? (
                     <MarkdownText>{text}</MarkdownText>
                   ) : (
                     <p>{text}</p>

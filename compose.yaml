@@ -62,6 +62,7 @@ services:
       PYTHONPATH: /app/agents/radio-agent:/app/agents
       RADIO_DB: /app/agents/radio-agent/data/radio.db
       RADIO_DATA_DIR: /app/agents/radio-agent/data
+      UI_DEFAULT_PROCEDURE: cpr_dorosly
     ports:
       - "127.0.0.1:8765:8765"
     volumes:

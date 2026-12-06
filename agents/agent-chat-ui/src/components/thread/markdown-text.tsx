@@ -127,6 +127,22 @@ const defaultComponents: any = {
       {...props}
     />
   ),
+  img: ({ src, alt }: { src?: string; alt?: string }) => {
+    if (
+      !src ||
+      !/^http:\/\/(?:127\.0\.0\.1|localhost):8765\/illustrations\//.test(src)
+    ) {
+      return null;
+    }
+
+    return (
+      <img
+        src={src}
+        alt={alt ?? ""}
+        loading="lazy"
+      />
+    );
+  },
   blockquote: ({ className, ...props }: { className?: string }) => (
     <blockquote
       className={cn("border-l-2 pl-6 italic", className)}

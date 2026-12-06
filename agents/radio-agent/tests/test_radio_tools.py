@@ -20,7 +20,7 @@ def env(tmp_path, monkeypatch):
     importlib.reload(common)
     import radio_tools
 
-    for m in ("crisis_tools", "radio_db", "kb_rag", "blackbox", "files", "graph", "procedures"):
+    for m in ("crisis_tools", "radio_db", "kb_rag", "blackbox", "files", "graph", "procedures", "ui", "ui.__main__"):
         sys.modules.pop(f"radio_tools.{m}", None)
         if hasattr(radio_tools, m):
             delattr(radio_tools, m)  # inaczej `from radio_tools import m` zwróci stary moduł
@@ -248,6 +248,20 @@ def test_procedure_sources_exist_in_kb(env, monkeypatch):
 
     for pid in (p["id"] for p in pr.list_procedures()):
         assert pr.show_procedure(pid)["cytat_ok"], pid
+
+
+def test_ui_initializes_default_procedure(env, monkeypatch):
+    _kb_env(env, monkeypatch)
+    monkeypatch.setenv("UI_STATE", str(env / "ui" / "state.json"))
+    monkeypatch.setenv("UI_DEFAULT_PROCEDURE", "cpr_dorosly")
+    from radio_tools import procedures as pr
+    from radio_tools.ui.__main__ import initialize_default_procedure
+
+    initialize_default_procedure()
+    assert pr.current_step()["tytul"] == "Sprawdź reakcję i oddech"
+    pr.set_step(2)
+    initialize_default_procedure()
+    assert pr.current_step()["krok"] == 2
 
 
 def test_ui_server(env, monkeypatch):

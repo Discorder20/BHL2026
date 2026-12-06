@@ -109,6 +109,8 @@ dysku po zatrzymaniu kontenerów.
 kryzysowe narzędzia lokalne oraz graf encji są dostępne w Crisis Agencie przez
 orkiestrator; graf encji i kopie narzędzi są przechowywane oddzielnie od
 `radio.db`. Rysunkowy panel procedur jest dostępny pod `http://localhost:8765`.
+Interaktywny panel pierwszej pomocy jest również osadzony pod czatem; przy
+pustym stanie Compose automatycznie pokazuje demonstracyjną procedurę RKO.
 TTS jest domyślnie wyłączony, bo kontener nie ma wyjścia audio. Jeśli model/API
 działa w osobnym kontenerze `llm-proxy`, podłącz go do istniejącej sieci
 Docker `llm-net`. Kontenery `orchestrator` i `radio` łączą się z nim pod adresem

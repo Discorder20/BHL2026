@@ -1,6 +1,6 @@
 # Agents
 
-Oba agenty używają wspólnego `pyproject.toml`, `uv.lock`, `.venv`, `.env` i `shared_models.py` w tym katalogu.
+Projekty agentów używają wspólnego `pyproject.toml`, `uv.lock`, `.venv`, `.env` i `shared_models.py` w tym katalogu.
 
 Z katalogu repozytorium zainstaluj zależności raz:
 
@@ -38,9 +38,38 @@ PYTHONPATH=src:.. uv run --project .. langgraph dev --config langgraph.json
 
 Oba projekty korzystają ze wspólnego `agents/.env` i `agents/shared_models.py`. Jeśli `.env` nie istnieje, utwórz go z `agents/.env.example`. Nie twórz osobnych `.env` w podkatalogach agentów.
 
+## Orkiestrator: Crisis Agent i UI Agent
+
+Wspólny chat UI łączy się z grafem `agent` orkiestratora na porcie `2024`.
+Orkiestrator przekazuje każde zapytanie do Crisis Agenta (informacje,
+zagrożenia, procedury i źródła) albo UI Agenta (zmiana ekranu, filtrów,
+preferencji i presetów). W panelu czatu widać aktywnego agenta i wykonywane
+przez niego działania.
+
+Crisis Agent łączy lokalne dokumenty Markdown/TXT z
+`agents/crisis-agent/src/crisis_agent/workspace/docs/` z read-only odczytem
+bazy Radio Agent. Wyniki RAG zawierają ścieżkę i sekcję do cytowania.
+Przykładowe dokumenty są materiałem startowym, nie oficjalnymi procedurami;
+przed wdrożeniem operacyjnym powinny zostać sprawdzone przez właściwe służby
+lub ekspertów.
+
+Z katalogu repozytorium:
+
+```bash
+uv sync --project agents --extra search
+cd agents/orchestrator
+PYTHONPATH=src:../crisis-agent/src:../ui-agent/src:.. \
+  uv run --project .. --extra search langgraph dev \
+  --config langgraph.json --port 2024
+```
+
+Radio Agent może działać równolegle na porcie `2025`. Narzędzia Crisis Agent
+nie wykonują migracji ani zapisów do `agents/radio-agent/data/radio.db`.
+Wyszukiwanie internetowe jest opcjonalne i wymaga `TAVILY_API_KEY`.
+
 ## Wspólny chat UI
 
-Uruchom backend wybranego agenta w pierwszym terminalu. W drugim, z katalogu repozytorium:
+Uruchom orkiestrator w pierwszym terminalu. W drugim, z katalogu repozytorium:
 
 ```bash
 cd agents/agent-chat-ui
@@ -72,12 +101,14 @@ test -f agents/.env || cp agents/.env.example agents/.env
 docker compose up --build
 ```
 
-Otwórz `http://localhost:3000`. Compose uruchamia backend radia na porcie 2025,
-backend czatu na 2024 i frontend. Baza oraz nagrania są współdzielone z
-`agents/radio-agent/data`, więc pozostają na dysku po zatrzymaniu kontenerów.
+Otwórz `http://localhost:3000`. Compose uruchamia Radio Agent na porcie 2025,
+orkiestrator (Crisis Agent + UI Agent) na 2024 i frontend. Orkiestrator ma
+dostęp do bazy radia, bo UI Agent zapisuje w niej ekran i preferencje; narzędzia
+Crisis Agenta otwierają bazę wyłącznie do odczytu. Dane i nagrania pozostają na
+dysku po zatrzymaniu kontenerów.
 TTS jest domyślnie wyłączony, bo kontener nie ma wyjścia audio. Jeśli model/API
 działa w osobnym kontenerze `llm-proxy`, podłącz go do istniejącej sieci
-Docker `llm-net`. Kontenery `chat` i `radio` łączą się z nim pod adresem
+Docker `llm-net`. Kontenery `orchestrator` i `radio` łączą się z nim pod adresem
 `http://llm-proxy:4000/v1`; klucz proxy ustaw w `LLM_API_KEY` w `agents/.env`.
 Przy uruchamianiu backendu bez Dockera adres proxy ustaw odpowiednio do
 środowiska, na przykład `http://localhost:4000/v1`.

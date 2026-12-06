@@ -40,22 +40,22 @@ services:
       - ./agents/radio-agent/data:/app/agents/radio-agent/data
     init: true
 
-  chat:
+  orchestrator:
     build:
       context: ./agents
       dockerfile: Dockerfile
-    working_dir: /app/agents/radio-agent
+    working_dir: /app/agents/orchestrator
     command:
       - uv
       - run
       - --project
       - /app/agents
       - --extra
-      - radio
+      - search
       - langgraph
       - dev
       - --config
-      - langgraph-agent.json
+      - langgraph.json
       - --host
       - 0.0.0.0
       - --port
@@ -64,9 +64,8 @@ services:
     env_file:
       - ./agents/.env
     environment:
-      PYTHONPATH: /app/agents/radio-agent/src:/app/agents
+      PYTHONPATH: /app/agents/orchestrator/src:/app/agents/crisis-agent/src:/app/agents/ui-agent/src:/app/agents
       RADIO_DB: /app/agents/radio-agent/data/radio.db
-      RADIO_PROCEDURES_DB: /app/agents/radio-agent/data/procedures.db
       LLM_BASE_URL: http://llm-proxy:4000/v1
     networks:
       - default
@@ -75,8 +74,12 @@ services:
       - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:2024:2024"
+    depends_on:
+      - radio
     volumes:
       - ./agents/radio-agent/data:/app/agents/radio-agent/data
+      - ./agents/crisis-agent/src/crisis_agent/workspace:/app/agents/crisis-agent/src/crisis_agent/workspace
+      - ./agents/ui-agent/src/ui_agent/workspace:/app/agents/ui-agent/src/ui_agent/workspace
     init: true
 
   ui:
@@ -97,7 +100,7 @@ services:
       RADIO_AGENT_API_URL: http://radio:2025
     depends_on:
       - radio
-      - chat
+      - orchestrator
     ports:
       - "127.0.0.1:3000:3000"
     volumes:

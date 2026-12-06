@@ -1,0 +1,8 @@
+{
+  "dependencies": ["..", "."],
+  "graphs": {
+    "agent": "./src/crisis_agent/agent.py:graph"
+  },
+  "env": "../.env"
+}
+

@@ -2,12 +2,41 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Radio } from "lucide-react";
-import { FlowGraph } from "@/components/radio-dashboard";
+import { Loader2, MessageSquare, Radio, RefreshCw } from "lucide-react";
+import { OrchestratorChat } from "@/components/orchestrator-chat";
+import {
+  type TranscriptSegment,
+  type UIBlock,
+} from "@/components/radio-dashboard";
+import { StreamProvider } from "@/providers/Stream";
+import { ThreadProvider } from "@/providers/Thread";
+import { getRadioGraphPhase, type RadioGraphPhase } from "@/lib/radio-graph";
+
+const radioStages: { id: RadioGraphPhase; label: string }[] = [
+  { id: "capture", label: "Odbiór" },
+  { id: "transcribe", label: "Transkrypcja" },
+  { id: "analyze", label: "Analiza i zapis" },
+  { id: "publish", label: "Widok i komunikaty" },
+];
+
+const uiBlockLabels: Record<UIBlock["kind"], string> = {
+  hero_alert: "Alert",
+  summary_brief: "Podsumowanie",
+  highlight_cards: "Najważniejsze informacje",
+  live_transcript: "Transkrypcja na żywo",
+  suggested_actions: "Proponowane działania",
+  quiet_state: "Spokojny nasłuch",
+};
 
 type LiveFeed = {
   source?: string;
   last_summary?: string | null;
+  segments?: TranscriptSegment[];
+  ui_screen?: {
+    headline: string;
+    rationale?: string;
+    blocks: UIBlock[];
+  } | null;
   listener?: {
     active: boolean;
     source?: string;
@@ -25,6 +54,10 @@ type LiveFeed = {
 export default function HomePage() {
   const [feed, setFeed] = useState<LiveFeed | null>(null);
   const [feedError, setFeedError] = useState<string | null>(null);
+  const [isUpdatingScreen, setIsUpdatingScreen] = useState(false);
+  const [orchestratorPrompt, setOrchestratorPrompt] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     let active = true;
@@ -64,8 +97,28 @@ export default function HomePage() {
     };
   }, []);
 
+  const updateScreen = (
+    instruction = "Przygotuj aktualny ekran na podstawie dostępnych danych z radia.",
+  ) => {
+    setIsUpdatingScreen(true);
+    setOrchestratorPrompt(instruction);
+  };
+
   const listenerActive = feed?.listener?.active ?? false;
   const agentActive = feed?.progress?.active ?? false;
+  const uiScreen = feed?.ui_screen;
+  const activePhase = getRadioGraphPhase(
+    agentActive
+      ? (feed?.progress?.node ?? null)
+      : listenerActive
+        ? "capture"
+        : null,
+  );
+  const activePhaseIndex = activePhase
+    ? radioStages.findIndex((stage) => stage.id === activePhase)
+    : -1;
+  const allStagesComplete =
+    !listenerActive && (feed?.progress?.complete ?? false);
   const liveStatus = feedError
     ? "Brak połączenia"
     : !feed
@@ -90,15 +143,6 @@ export default function HomePage() {
         (listenerActive
           ? "Czekam na podsumowanie z bieżącej analizy."
           : "Brak zapisanego podsumowania.");
-  const currentStage = feedError
-    ? "Brak połączenia z radiem"
-    : agentActive
-      ? feed?.progress?.stage || "Agent pracuje"
-      : listenerActive
-        ? "Odbiór strumienia"
-        : feed?.progress?.complete
-          ? "Przetwarzanie zakończone"
-          : feed?.progress?.stage || "Oczekiwanie na nasłuch";
   const sourceLabel = feed?.listener?.microphone
     ? "Mikrofon"
     : feed?.listener?.source || feed?.source;
@@ -133,42 +177,203 @@ export default function HomePage() {
       </header>
 
       <main className="agent-home-content">
-        <p className="agent-home-eyebrow">Radio Radar</p>
-        <h1>Na żywo</h1>
-        <section
-          className={`agent-home-live ${liveStatusClass}`}
-          aria-label="Bieżący stan radia"
-          aria-live="polite"
-        >
-          <div className="agent-home-live-heading">
-            <span
-              className={`agent-home-live-dot ${liveStatusClass}`}
-              aria-hidden="true"
-            />
-            <strong>{liveStatus}</strong>
-            {sourceLabel && <span>{sourceLabel}</span>}
+        <h1 className="sr-only">Radio Radar</h1>
+        <div className="agent-home-workspace">
+          <div className="agent-home-ui-column">
+            <section
+              className="agent-home-ui-screen"
+              aria-label="Widok UI Agenta"
+            >
+              <div className="agent-home-ui-heading">
+                <div>
+                  <p className="agent-home-eyebrow">UI Agent</p>
+                  <h2>{uiScreen?.headline ?? "Dynamiczny ekran"}</h2>
+                  {uiScreen?.rationale && (
+                    <p className="agent-home-ui-rationale">
+                      {uiScreen.rationale}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="agent-home-curate"
+                  onClick={() => void updateScreen()}
+                  disabled={isUpdatingScreen}
+                >
+                  {isUpdatingScreen ? (
+                    <Loader2
+                      className="size-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <RefreshCw
+                      className="size-3.5"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {uiScreen ? "Odśwież" : "Utwórz"}
+                </button>
+              </div>
+
+              {uiScreen?.blocks.length ? (
+                <ul className="agent-home-ui-list">
+                  {uiScreen.blocks.map((block, index) => (
+                    <li
+                      className="agent-home-ui-item"
+                      key={`${block.kind}-${index}`}
+                    >
+                      <div className="agent-home-ui-item-heading">
+                        <span>{uiBlockLabels[block.kind]}</span>
+                        <strong>
+                          {block.title || uiBlockLabels[block.kind]}
+                        </strong>
+                      </div>
+                      {block.body && <p>{block.body}</p>}
+                      {block.items?.length ? (
+                        <ul className="agent-home-ui-sublist">
+                          {block.items.map((item, itemIndex) => (
+                            <li key={`${item.title}-${itemIndex}`}>
+                              <strong>{item.title}</strong>
+                              {item.tag && <span>{item.tag}</span>}
+                              <p>{item.detail}</p>
+                              {item.ask_prompt && (
+                                <button
+                                  className="agent-home-ui-action"
+                                  type="button"
+                                  onClick={() =>
+                                    void updateScreen(item.ask_prompt)
+                                  }
+                                  disabled={isUpdatingScreen}
+                                >
+                                  Zmień widok
+                                </button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {block.kind === "live_transcript" && (
+                        <ul className="agent-home-ui-sublist">
+                          {(feed?.segments ?? [])
+                            .slice(-(block.max_segments ?? 4))
+                            .map((segment: TranscriptSegment) => (
+                              <li key={segment.id}>
+                                <p>{segment.text}</p>
+                              </li>
+                            ))}
+                        </ul>
+                      )}
+                      {block.prompts?.length ? (
+                        <div className="agent-home-ui-prompts">
+                          {block.prompts.map((prompt, promptIndex) => (
+                            <button
+                              className="agent-home-ui-action"
+                              type="button"
+                              key={`${prompt}-${promptIndex}`}
+                              onClick={() => void updateScreen(prompt)}
+                              disabled={isUpdatingScreen}
+                            >
+                              {prompt}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="agent-home-ui-empty">
+                  UI Agent nie opublikował jeszcze ekranu. Możesz poprosić go o
+                  przygotowanie widoku przyciskiem powyżej.
+                </p>
+              )}
+            </section>
+
+            <section
+              className="agent-home-chat"
+              aria-label="Orkiestrator"
+            >
+              <h3 className="agent-home-chat-heading">
+                <MessageSquare
+                  className="size-4"
+                  aria-hidden="true"
+                />
+                Orkiestrator
+              </h3>
+              <div className="agent-home-chat-panel">
+                <ThreadProvider>
+                  <StreamProvider>
+                    <OrchestratorChat
+                      suggestedPrompt={orchestratorPrompt}
+                      onSuggestedPromptHandled={() =>
+                        setOrchestratorPrompt(null)
+                      }
+                      onLoadingChange={setIsUpdatingScreen}
+                    />
+                  </StreamProvider>
+                </ThreadProvider>
+              </div>
+            </section>
           </div>
-          <div className="agent-home-summary">
-            <h2>Podsumowanie</h2>
-            <p>{liveSummary}</p>
-          </div>
-          <div className="agent-home-mini-graph">
-            <FlowGraph
-              activeNode={
-                agentActive
-                  ? (feed?.progress?.node ?? null)
-                  : listenerActive
-                    ? "capture"
-                    : null
-              }
-              complete={!listenerActive && (feed?.progress?.complete ?? false)}
-            />
-            <p className="agent-home-stage">
-              <span>Etap</span>
-              <strong>{currentStage}</strong>
-            </p>
-          </div>
-        </section>
+
+          <section
+            className="agent-home-radio-panel"
+            aria-label="Radio Radar"
+          >
+            <h2 className="agent-home-radio-heading">Radio Radar</h2>
+            <section
+              className={`agent-home-live ${liveStatusClass}`}
+              aria-label="Bieżący stan radia"
+              aria-live="polite"
+            >
+              <div className="agent-home-live-heading">
+                <span
+                  className={`agent-home-live-dot ${liveStatusClass}`}
+                  aria-hidden="true"
+                />
+                <strong>{liveStatus}</strong>
+                {sourceLabel && <span>{sourceLabel}</span>}
+              </div>
+              <div className="agent-home-summary">
+                <h3>Podsumowanie</h3>
+                <p>{liveSummary}</p>
+              </div>
+              <div className="agent-home-mini-graph">
+                <ol
+                  className="agent-home-stages"
+                  aria-label="Etapy pracy agenta"
+                >
+                  {radioStages.map((stage, index) => {
+                    const isCurrent = stage.id === activePhase;
+                    const isComplete =
+                      allStagesComplete ||
+                      (activePhaseIndex >= 0 && activePhaseIndex > index);
+                    return (
+                      <li
+                        className={[
+                          "agent-home-stage-item",
+                          isCurrent && "is-current",
+                          isComplete && "is-complete",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                        key={stage.id}
+                      >
+                        <span
+                          className="agent-home-stage-indicator"
+                          aria-hidden="true"
+                        />
+                        <span>{stage.label}</span>
+                        {isCurrent && <small>Teraz</small>}
+                        {isComplete && !isCurrent && <small>Gotowe</small>}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </section>
+          </section>
+        </div>
       </main>
     </div>
   );

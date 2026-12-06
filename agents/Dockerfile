@@ -14,7 +14,7 @@ RUN apt-get update \
 RUN pip install --no-cache-dir uv
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --extra radio --no-install-project
+RUN uv sync --frozen --extra radio --extra search --no-install-project
 
 COPY . .
 

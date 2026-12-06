@@ -1,5 +1,7 @@
 # DIORA STT-74 — Retro Radio Transkryptor, Agent Bezpieczeństwa & Snapshoty Offline
 
+[![DIORA STT-74](https://i.ibb.co/ZzdMYRcg/radio.png)](https://ibb.co/jkhrW93w)
+
 Aplikacja desktopowa w **Electronie** stylizowana na klasyczne retro radio, łącząca nagrywanie i transkrypcję głosu (**Google Cloud Speech-to-Text**), lokalnego autonomicznego **agenta bezpieczeństwa (Ollama `gemma4:e2b`)**, archiwizator **snapshotów offline (HTML + CSS + JS)** uruchamiany po powrocie Wi-Fi, **powiadomienia alarmowe przez Bluetooth (BLE) bez internetu** na telefon Android oraz integrację **ACP / MCP dla IDE JetBrains**.
 
 > **Uwaga dot. modelu Speech-to-Text (Whisper):** Docelowo aplikacja będzie działała w pełni lokalnie i offline na open-source'owym modelu **Whisper** do rozpoznawania mowy. Ze względu na trudności z połączeniem internetowym nie mogliśmy pobrać wag modelu Whisper, dlatego obecna wersja aplikacji bazuje na **Google Cloud Speech-to-Text**.

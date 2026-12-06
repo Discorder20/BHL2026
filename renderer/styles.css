@@ -227,6 +227,20 @@ body {
   animation: pulseRuby 1.4s ease-in-out infinite;
 }
 
+.wifi-btn.bt-ready {
+  border-color: #ffbe47;
+  background: linear-gradient(180deg, #634414 0%, #3d2809 100%);
+  color: #fff0c7;
+  box-shadow:
+    0 0 9px rgba(255, 174, 52, 0.45),
+    inset 0 1px 0 rgba(255, 232, 175, 0.35);
+}
+
+.wifi-btn.bt-ready .wifi-jewel {
+  background: radial-gradient(circle at 35% 30%, #fff6d1, #ffae34 60%, #995d06 100%);
+  box-shadow: 0 0 8px #ffbe47;
+}
+
 .window-controls {
   display: flex;
   gap: 6px;

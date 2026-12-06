@@ -33,6 +33,16 @@
         </div>
         <button
           type="button"
+          class="wifi-btn bt-btn wifi-checking"
+          id="btnBluetooth"
+          title="Sprawdzanie nadajnika Bluetooth BLE dla telefonu Android..."
+          aria-label="Status Bluetooth"
+        >
+          <span class="wifi-jewel" aria-hidden="true"></span>
+          <span class="wifi-label" id="btLabel">BT</span>
+        </button>
+        <button
+          type="button"
           class="wifi-btn wifi-checking"
           id="btnWifi"
           title="Sprawdzanie połączenia Wi-Fi..."
@@ -270,6 +280,9 @@
             <div class="transcript-actions">
               <button class="mini-switch" id="btnRunAgent" type="button" disabled title="Uruchom analizę bezpieczeństwa na obecnej transkrypcji">
                 Analizuj (gemma4)
+              </button>
+              <button class="mini-switch" id="btnTestBtPush" type="button" title="Wyślij testowy alarm przez Bluetooth na telefon Android">
+                BT Android
               </button>
               <button class="mini-switch" id="btnOpenNotes" type="button" title="Otwórz plik notatki.txt">
                 notatki.txt

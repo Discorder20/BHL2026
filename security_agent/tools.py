@@ -199,6 +199,7 @@ class SecurityAgentToolbox:
 
         self.note_added: bool = False
         self.added_entries: list[dict[str, str]] = []
+        self.bt_results: list[dict[str, Any]] = []
         self.captured_snapshots: list[dict[str, Any]] = []
         self.failed_snapshots: list[dict[str, Any]] = []
 
@@ -280,9 +281,27 @@ class SecurityAgentToolbox:
             }
         )
 
+        # Immediately send offline Bluetooth push notification to Android phone
+        bt_msg = ""
+        try:
+            from bluetooth_bridge import send_bluetooth_alert
+
+            bt_res = send_bluetooth_alert(
+                severity=severity,
+                category=category,
+                summary=summary,
+                quote=quote,
+                timestamp=timestamp,
+            )
+            self.bt_results.append(bt_res)
+            if bt_res and bt_res.get("message"):
+                bt_msg = f" Bluetooth Android: {bt_res['message']}"
+        except Exception as exc:
+            bt_msg = f" Bluetooth Android (błąd): {exc}"
+
         return (
             f"Zapisano wpis bezpieczeństwa w {self.notes_path.name} "
-            f"(czas: {timestamp}, poziom: {severity}, kategoria: {category})."
+            f"(czas: {timestamp}, poziom: {severity}, kategoria: {category}).{bt_msg}"
         )
 
     def _list_saved_snapshots(self) -> str:

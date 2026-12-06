@@ -6,6 +6,8 @@
   const envText = document.getElementById('envText');
   const agentDot = document.getElementById('agentDot');
   const agentBadgeText = document.getElementById('agentBadgeText');
+  const btnBluetooth = document.getElementById('btnBluetooth');
+  const btLabel = document.getElementById('btLabel');
   const btnWifi = document.getElementById('btnWifi');
   const wifiLabel = document.getElementById('wifiLabel');
 
@@ -37,6 +39,7 @@
   // Security agent DOM elements
   const secStatusPill = document.getElementById('secStatusPill');
   const btnRunAgent = document.getElementById('btnRunAgent');
+  const btnTestBtPush = document.getElementById('btnTestBtPush');
   const btnOpenNotes = document.getElementById('btnOpenNotes');
   const btnRefreshNotes = document.getElementById('btnRefreshNotes');
   const agentVerdictText = document.getElementById('agentVerdictText');
@@ -1112,6 +1115,57 @@
     updateWifiIndicator();
   });
 
+  // =========================================================
+  // BLUETOOTH BLE STATUS (OFFLINE ANDROID ALERTS)
+  // =========================================================
+  async function updateBluetoothIndicator(forceRefresh = false) {
+    try {
+      const st = forceRefresh
+        ? await window.radioAPI.refreshBluetooth()
+        : await window.radioAPI.getBluetoothStatus();
+
+      btnBluetooth.classList.remove('wifi-checking', 'wifi-on', 'wifi-off', 'bt-ready');
+      const poweredOn = Boolean(st && st.radio && st.radio.poweredOn);
+      const clients = Number((st && st.subscribedClients) || 0);
+
+      if (!poweredOn) {
+        btnBluetooth.classList.add('wifi-off');
+        btLabel.textContent = 'BT: OFF';
+        btnBluetooth.title =
+          'Bluetooth w laptopie jest wyłączony — włącz Bluetooth w Windows, aby wysyłać alerty zagrożeń na telefon Android bez internetu';
+      } else if (clients > 0) {
+        btnBluetooth.classList.add('wifi-on');
+        btLabel.textContent = `BT: ANDROID (${clients})`;
+        btnBluetooth.title = `Połączono przez Bluetooth z telefonem Android (${clients} aktywna subskrypcja BLE) — kliknij, aby odświeżyć`;
+      } else {
+        btnBluetooth.classList.add('bt-ready');
+        btLabel.textContent = 'BT: GOTOWY';
+        btnBluetooth.title =
+          'Nadajnik Bluetooth BLE (DIORA-STT-74) aktywny · uruchom aplikację Android i kliknij Połącz BT';
+      }
+    } catch {
+      btnBluetooth.classList.remove('wifi-checking', 'wifi-on', 'bt-ready');
+      btnBluetooth.classList.add('wifi-off');
+      btLabel.textContent = 'BT: OFF';
+      btnBluetooth.title = 'Nie udało się odczytać stanu Bluetooth — kliknij, aby ponowić';
+    }
+  }
+
+  btnBluetooth.addEventListener('click', () => {
+    playMechanicalClick('press');
+    btLabel.textContent = 'BT...';
+    updateBluetoothIndicator(true);
+  });
+
+  btnTestBtPush.addEventListener('click', async () => {
+    playMechanicalClick('press');
+    const res = await window.radioAPI.sendTestBluetoothPush();
+    if (res && res.message) {
+      statusText.textContent = `BT Android: ${res.message}`;
+    }
+    updateBluetoothIndicator(false);
+  });
+
   window.addEventListener('online', () => {
     updateWifiIndicator();
     setTimeout(updateWifiIndicator, 500);
@@ -1261,7 +1315,9 @@
     refreshNotes(false);
     await loadLinksState();
     updateWifiIndicator();
+    setTimeout(() => updateBluetoothIndicator(false), 1500);
     setInterval(updateWifiIndicator, 1500);
+    setInterval(() => updateBluetoothIndicator(false), 4000);
 
     // 1. Check main.py / Google STT environment
     try {

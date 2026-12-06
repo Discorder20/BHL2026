@@ -11,9 +11,16 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from radio_tools.common import audited, AUDIT_PATH, DATA, DB_PATH, verify_audit_chain
+from radio_tools.common import (
+    AUDIT_LOCK,
+    AUDIT_PATH,
+    DATA,
+    DB_PATH,
+    audited,
+    verify_audit_chain,
+)
 
-BACKUP_DIR = DATA / "backups"
+BACKUP_DIR = DATA / "radio_tools_backups"
 KEEP = 20  # ile ostatnich kopii trzymać
 _last_auto = 0.0
 
@@ -30,10 +37,13 @@ def _sha(p: Path) -> str:
 
 def audit_tail(n: int = 20) -> list[dict]:
     """Ostatnie n wpisów dziennika audytowego (decyzje, wywołania narzędzi, argumenty, wynik; najnowsze na końcu)."""
-    try:
-        lines = Path(AUDIT_PATH).read_text(encoding="utf-8").splitlines()[-max(1, min(n, 200)):]
-    except FileNotFoundError:
-        return []
+    with AUDIT_LOCK:
+        try:
+            lines = Path(AUDIT_PATH).read_text(encoding="utf-8").splitlines()[
+                -max(1, min(n, 200)) :
+            ]
+        except FileNotFoundError:
+            return []
     return [{k: e[k] for k in ("ts", "server", "tool", "args", "ok", "result")} for e in map(json.loads, lines)]
 
 

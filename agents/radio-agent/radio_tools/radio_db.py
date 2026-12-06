@@ -27,8 +27,11 @@ def _rw() -> sqlite3.Connection:
 
 def _ro(restricted: bool = True) -> sqlite3.Connection:
     """Połączenie tylko do odczytu (mode=ro + query_only). restricted=True dodaje authorizer: tylko SELECT/READ/FUNCTION."""
-    _rw().close()  # upewnij się, że plik i tabele istnieją
-    c = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=5)
+    if not DB_PATH.is_file():
+        raise FileNotFoundError(f"Brak bazy radia: {DB_PATH}")
+    c = sqlite3.connect(
+        f"{DB_PATH.resolve().as_uri()}?mode=ro", uri=True, timeout=5
+    )
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA query_only = ON")
     if not restricted:

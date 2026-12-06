@@ -35,9 +35,11 @@
   .metro label { color:var(--mute); font-size:14px; margin-left:auto; display:flex; gap:6px; align-items:center; }
   .empty { margin:auto; color:var(--mute); font-size:22px; text-align:center; grid-column:1/-1; }
   .conn { font-size:13px; } .conn.off { color:var(--bad); }
+  .notice { padding:8px 22px; background:#3a2f1e; color:#ffe4a3; font-size:13px; }
 </style>
 </head>
 <body>
+<div class="notice">Materiały demonstracyjne — nie zastępują szkoleń ani poleceń dyspozytora. W nagłym wypadku dzwoń pod 112.</div>
 <header>
   <h1 id="ptitle">Panel operatora</h1>
   <div class="src" id="src"></div>
@@ -67,7 +69,7 @@ function render() {
   const k = st.kroki[krok - 1], n = st.kroki.length;
   $("ptitle").textContent = st.tytul;
   $("src").className = "src" + (st.cytat_ok ? "" : " bad");
-  $("src").innerHTML = "Źródło: [" + st.zrodlo.replace(/[<>&]/g, "") + "] — <b>" + (st.cytat_ok ? "zweryfikowane ✓" : "BRAK W BAZIE ✗") + "</b>";
+  $("src").innerHTML = "Źródło: [" + st.zrodlo.replace(/[<>&]/g, "") + "] — <b>" + (st.cytat_ok ? "źródło w bazie ✓" : "BRAK W BAZIE ✗") + "</b>";
   main.innerHTML = `
     <section class="scene">${Draw.renderScene(k.scena)}</section>
     <section class="info">

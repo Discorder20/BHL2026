@@ -1,15 +1,25 @@
-"""Lokalne narzędzia agenta (zwykłe funkcje Pythona, bez MCP).
-
-    from radio_tools import get_tools
-    agent = create_agent(model, tools=[*obecne, *get_tools()])
-"""
+"""Lokalne narzędzia agenta (zwykłe funkcje Pythona, bez MCP)."""
 
 
 def get_tools() -> list:
-    """Wszystkie narzędzia jako langchain `StructuredTool` (opis = docstring, argumenty = sygnatura)."""
+    """Zwraca narzędzia agenta bez operacji usuwania danych lub zapisu notatek do radia."""
     from langchain_core.tools import tool
 
     from radio_tools import blackbox, crisis_tools, files, graph, kb_rag, procedures, radio_db
 
-    fns = [*crisis_tools.TOOLS, *radio_db.TOOLS, *kb_rag.TOOLS, *graph.TOOLS, *blackbox.TOOLS, *files.TOOLS, *procedures.TOOLS]
+    restricted = {"add_note", "merge_entities", "restore_backup"}
+    fns = [
+        fn
+        for module in (
+            crisis_tools,
+            radio_db,
+            kb_rag,
+            graph,
+            blackbox,
+            files,
+            procedures,
+        )
+        for fn in module.TOOLS
+        if fn.__name__ not in restricted
+    ]
     return [tool(f) for f in fns]

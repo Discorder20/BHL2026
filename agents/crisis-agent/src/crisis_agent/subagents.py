@@ -6,7 +6,7 @@ from crisis_agent.prompts import (
     RESEARCHER_PROMPT,
     REVIEWER_PROMPT,
 )
-from crisis_agent.tools import RADIO_TOOLS, RAG_TOOLS
+from crisis_agent.tools import PROCEDURE_TOOLS, RADIO_TOOLS, RAG_TOOLS
 from crisis_agent.tools.search import internet_search, search_enabled
 from shared_models import model, strong_model
 
@@ -20,7 +20,7 @@ def build_subagents() -> list[dict]:
                 "wyłącznie instrukcje z cytowaniem pliku oraz sekcji."
             ),
             "system_prompt": PROCEDURE_EXPERT_PROMPT,
-            "tools": RAG_TOOLS,
+            "tools": [*RAG_TOOLS, *PROCEDURE_TOOLS],
             "model": model,
         },
         {

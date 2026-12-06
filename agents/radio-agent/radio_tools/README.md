@@ -1,7 +1,8 @@
 # radio_tools — lokalne narzędzia agenta (czyste funkcje Pythona, offline, bez MCP)
 
-Skopiuj `radio_tools/` do `agents/radio-agent/` i `tests/test_radio_tools.py` do `agents/radio-agent/tests/`.
-Zależności: tylko `langchain-core` (już w pyproject). Moduły same w sobie nie importują nic spoza stdlib poza `radio_tools.common`.
+Ten pakiet jest zintegrowany z Crisis Agentem uruchamianym przez główny orkiestrator. Zależności: tylko `langchain-core` (już w pyproject).
+Operacje przywracania kopii, scalania encji i bezpośredniego dopisywania notatek pozostają dostępne jako funkcje Pythona,
+ale nie są udostępniane agentowi.
 
 | Moduł | Narzędzia | Po co |
 |---|---|---|
@@ -20,7 +21,9 @@ Każde wywołanie trafia do `data/audit.jsonl` (łańcuch hashy SHA-256; `common
 from radio_tools import get_tools
 graph = create_agent(model, tools=[*obecne_toole, *get_tools()], system_prompt=...)
 ```
-`get_tools()` zwraca `StructuredTool`-e (opis = docstring, argumenty = sygnatura). Funkcje możesz też wołać wprost: `from radio_tools.crisis_tools import fuel_runtime`.
+`get_tools()` zwraca bezpieczny zestaw `StructuredTool`-i (opis = docstring, argumenty = sygnatura). Funkcje możesz też wołać wprost.
+Graf encji jest zapisywany w osobnym `data/entities.db`, a kopie tych narzędzi w `data/radio_tools_backups/`,
+żeby nie modyfikować ani nie usuwać kopii i danych utrzymywanych przez Radio Agent.
 
 ## Reguła do system promptu
 > Liczby (paliwo, woda, jedzenie, odległości) ZAWSZE licz narzędziami.

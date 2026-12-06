@@ -7,6 +7,7 @@ def _production_deps():
     """Buduje sklep i model w osobnym wątku, bez blokującego IO w pętli zdarzeń."""
     from langchain.agents import create_agent
     from langchain_core.tools import tool
+    from radio_tools import get_tools as get_radio_tools
     from radio_agent.config import Settings
     from radio_agent.procedures import (
         DISCLAIMER,
@@ -81,6 +82,7 @@ def _production_deps():
         }
 
     tools = [
+        *get_radio_tools(),
         find_procedure,
         get_events,
         get_event_reports,

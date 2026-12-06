@@ -1,3 +1,5 @@
+from radio_tools import get_tools as get_radio_tools
+
 from crisis_agent.tools.radio import (
     get_latest_radio_transcript,
     get_radio_alerts,
@@ -13,4 +15,22 @@ RADIO_TOOLS = [
     search_radio_transcript,
     get_latest_radio_transcript,
 ]
-BASE_TOOLS = [*RAG_TOOLS, *RADIO_TOOLS]
+RADIO_TOOLSET = get_radio_tools()
+PROCEDURE_TOOLS = [
+    tool
+    for tool in RADIO_TOOLSET
+    if tool.name
+    in {
+        "kb_search",
+        "verify_citations",
+        "kb_list_files",
+        "kb_read_file",
+        "kb_list_illustrations",
+        "kb_get_illustration",
+        "list_procedures",
+        "show_procedure",
+        "set_step",
+        "current_step",
+    }
+]
+BASE_TOOLS = [*RAG_TOOLS, *RADIO_TOOLS, *RADIO_TOOLSET]

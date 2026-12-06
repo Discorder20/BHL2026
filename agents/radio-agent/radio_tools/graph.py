@@ -1,14 +1,17 @@
 """Lokalny graf wiedzy (SQLite, ta sama baza co radio.db): encje + relacje, łączenie duplikatów między komunikatami."""
 
 import json
+import os
 import sqlite3
 import time
 from difflib import SequenceMatcher
+from pathlib import Path
 
-from radio_tools.common import audited, DB_PATH, norm
+from radio_tools.common import DATA, audited, norm
 from radio_tools.crisis_tools import _sig
 
 TYPES = ("miejsce", "zagrożenie", "osoba", "zdarzenie", "zasób")
+GRAPH_PATH = Path(os.environ.get("RADIO_GRAPH_DB", DATA / "entities.db"))
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS entities(id INTEGER PRIMARY KEY, type TEXT, name TEXT, norm TEXT,
     aliases TEXT DEFAULT '[]', attrs TEXT DEFAULT '{}', first_ts REAL, last_ts REAL, mentions INTEGER DEFAULT 1);
@@ -17,8 +20,8 @@ CREATE TABLE IF NOT EXISTS links(id INTEGER PRIMARY KEY, src INTEGER, dst INTEGE
 
 
 def _c() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    c = sqlite3.connect(DB_PATH, timeout=5)
+    GRAPH_PATH.parent.mkdir(parents=True, exist_ok=True)
+    c = sqlite3.connect(GRAPH_PATH, timeout=5)
     c.executescript(SCHEMA)
     c.row_factory = sqlite3.Row
     return c

@@ -5,3 +5,9 @@ __pycache__/
 *.webm
 key.json
 snapshots/
+bluetooth_outbox.json
+android_app/.gradle/
+android_app/build/
+android_app/app/build/
+android_app/local.properties
+android_app/.idea/

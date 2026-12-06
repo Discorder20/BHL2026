@@ -27,6 +27,12 @@ type AgentActivity = AgentToolCall & {
   complete: boolean;
 };
 
+type PendingProcedureDecision = {
+  requestId: string;
+  existingToolCallIds: Set<string>;
+  started: boolean;
+};
+
 const toolLabels: Record<string, string> = {
   task: "Przekazanie kroku subagentowi",
   update_ui_preferences: "Aktualizacja preferencji ekranu",
@@ -142,8 +148,11 @@ export function OrchestratorChat({
   const stream = useStreamContext();
   const [threadId, setThreadId] = useQueryState("threadId");
   const [draft, setDraft] = useState("");
+  const [procedurePopupBlocked, setProcedurePopupBlocked] = useState(false);
   const messagesRef = useRef<HTMLDivElement>(null);
-  const pendingProcedureNavigation = useRef<string | null>(null);
+  const pendingProcedureDecision = useRef<PendingProcedureDecision | null>(
+    null,
+  );
   const errorMessage =
     stream.error == null
       ? ""
@@ -169,10 +178,16 @@ export function OrchestratorChat({
         type: "human",
         content: normalized,
       };
-      pendingProcedureNavigation.current =
-        /\b(?:rko|resu\w*|pierwsza pomoc|pierwszej pomocy)\b/i.test(normalized)
-          ? requestId
-          : null;
+      pendingProcedureDecision.current = {
+        requestId,
+        existingToolCallIds: new Set(
+          stream.messages
+            .flatMap(toolCalls)
+            .flatMap((call) => (call.id ? [call.id] : [])),
+        ),
+        started: false,
+      };
+      setProcedurePopupBlocked(false);
       const messages = ensureToolCallsHaveResponses(stream.messages);
       stream.submit(
         { messages: [...messages, humanMessage] },
@@ -208,27 +223,52 @@ export function OrchestratorChat({
   }, [stream.messages, stream.isLoading]);
 
   useEffect(() => {
-    const requestId = pendingProcedureNavigation.current;
-    if (!requestId || stream.isLoading) return;
+    const pending = pendingProcedureDecision.current;
+    if (!pending) return;
+    if (stream.isLoading) pending.started = true;
 
     const requestIndex = stream.messages.findIndex(
-      (message) => message.id === requestId,
+      (message) => message.id === pending.requestId,
     );
     if (requestIndex < 0) return;
 
-    const hasResponse = stream.messages
+    const newProcedureCall = stream.messages
       .slice(requestIndex + 1)
-      .some(
-        (message) =>
-          message.type !== "human" &&
-          message.type !== "tool" &&
-          messageText(message.content).trim().length > 0,
+      .flatMap(toolCalls)
+      .find(
+        (call) =>
+          call.name === "show_procedure" &&
+          call.id &&
+          !pending.existingToolCallIds.has(call.id),
       );
-    if (!hasResponse) return;
 
-    pendingProcedureNavigation.current = null;
-    window.location.assign("http://127.0.0.1:8765/");
-  }, [stream.isLoading, stream.messages]);
+    if (newProcedureCall) {
+      pendingProcedureDecision.current = null;
+      const procedureWindow = window.open("http://127.0.0.1:8765/", "_blank");
+      if (procedureWindow) {
+        procedureWindow.opener = null;
+      } else {
+        setProcedurePopupBlocked(true);
+      }
+      return;
+    }
+
+    if (
+      pending.started &&
+      !stream.isLoading &&
+      (stream.error != null ||
+        stream.messages
+          .slice(requestIndex + 1)
+          .some(
+            (message) =>
+              message.type !== "human" &&
+              message.type !== "tool" &&
+              messageText(message.content).trim().length > 0,
+          ))
+    ) {
+      pendingProcedureDecision.current = null;
+    }
+  }, [stream.error, stream.isLoading, stream.messages]);
 
   useEffect(() => {
     onLoadingChange?.(stream.isLoading);
@@ -399,6 +439,23 @@ export function OrchestratorChat({
           role="alert"
         >
           Błąd połączenia z orkiestratorem: {errorMessage}
+        </p>
+      )}
+
+      {procedurePopupBlocked && (
+        <p
+          className="radio-chat-error"
+          role="alert"
+        >
+          Przeglądarka zablokowała nowe okno.{" "}
+          <a
+            href="http://127.0.0.1:8765/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Otwórz procedurę pierwszej pomocy
+          </a>
+          .
         </p>
       )}
 

@@ -1062,6 +1062,11 @@ body {
   font-size: 0.7rem;
 }
 
+.radio-chat-error a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .radio-chat-form {
   display: flex;
   align-items: flex-end;

@@ -83,7 +83,9 @@ def _iter_chunks():
         elif p.suffix == ".csv":
             yield from _chunks_rows(csv.DictReader(text.splitlines()), rel)
         else:
-            yield from _chunks_rows((json.loads(l) for l in text.splitlines() if l.strip()), rel)
+            yield from _chunks_rows(
+                (json.loads(line) for line in text.splitlines() if line.strip()), rel
+            )
 
 
 def _signature() -> str:

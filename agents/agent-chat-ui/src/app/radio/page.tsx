@@ -9,6 +9,10 @@ import {
   type UIBlock,
 } from "@/components/radio-dashboard";
 import { LangGraphLogoSVG } from "@/components/icons/langgraph";
+import {
+  formatUiChangePrompt,
+  UI_CHANGE_PROMPT_PARAM,
+} from "@/lib/ui-change-prompt";
 
 type RadioListener = {
   active: boolean;
@@ -35,8 +39,6 @@ type RadioFeed = {
 export default function RadioViewPage() {
   const [radioState, setRadioState] = useState<RadioFeed | null>(null);
   const [radioError, setRadioError] = useState<string | null>(null);
-  const [screenError, setScreenError] = useState<string | null>(null);
-  const [isUpdatingScreen, setIsUpdatingScreen] = useState(false);
   const pageStartedAt = useRef<number | null>(null);
 
   useEffect(() => {
@@ -78,49 +80,11 @@ export default function RadioViewPage() {
     };
   }, []);
 
-  const updateScreen = async (instruction: string) => {
-    setIsUpdatingScreen(true);
-    setScreenError(null);
-    try {
-      const response = await fetch("/api/radio/curate", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ instruction }),
-      });
-      const result = (await response.json()) as {
-        ui_screen?: RadioFeed["ui_screen"];
-        error?: string;
-        detail?: string;
-      };
-      if (!response.ok) {
-        throw new Error(
-          result.detail ?? result.error ?? `HTTP ${response.status}`,
-        );
-      }
-      if (!result.ui_screen) {
-        throw new Error("Agent nie zwrócił nowego widoku.");
-      }
-      setRadioState((current) => ({
-        ...current,
-        ui_screen: result.ui_screen,
-      }));
-    } catch (error) {
-      setScreenError(
-        error instanceof Error
-          ? error.message
-          : "Nie udało się zmienić widoku.",
-      );
-    } finally {
-      setIsUpdatingScreen(false);
-    }
-  };
-
-  const activity =
-    radioState?.progress?.active || isUpdatingScreen
-      ? { label: "Agent aktualizuje widok", kind: "is-working" }
-      : radioError || radioState?.listener?.error || screenError
-        ? { label: "Brak połączenia z radiem", kind: "is-error" }
-        : null;
+  const activity = radioState?.progress?.active
+    ? { label: "Agent aktualizuje widok", kind: "is-working" }
+    : radioError || radioState?.listener?.error
+      ? { label: "Brak połączenia z radiem", kind: "is-error" }
+      : null;
   const candidateScreen = radioState?.ui_screen;
   const screen =
     candidateScreen?.updated_at != null &&
@@ -128,6 +92,16 @@ export default function RadioViewPage() {
     candidateScreen.updated_at > pageStartedAt.current
       ? candidateScreen
       : null;
+
+  const openOrchestratorWithPrompt = (instruction: string) => {
+    const url = new URL("/", window.location.origin);
+    url.searchParams.set(
+      UI_CHANGE_PROMPT_PARAM,
+      formatUiChangePrompt(instruction),
+    );
+    url.hash = "orchestrator";
+    window.location.assign(url.toString());
+  };
 
   return (
     <div className="agent-page">
@@ -186,12 +160,12 @@ export default function RadioViewPage() {
         </div>
       </header>
 
-      {(radioError || radioState?.listener?.error || screenError) && (
+      {(radioError || radioState?.listener?.error) && (
         <div
           className="agent-control-error"
           role="alert"
         >
-          {screenError ?? radioState?.listener?.error ?? radioError}
+          {radioState?.listener?.error ?? radioError}
         </div>
       )}
 
@@ -213,7 +187,7 @@ export default function RadioViewPage() {
                   block={block}
                   segments={radioState?.segments ?? []}
                   onSuggestedPrompt={(instruction) =>
-                    void updateScreen(instruction)
+                    openOrchestratorWithPrompt(instruction)
                   }
                 />
               ))}

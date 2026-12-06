@@ -241,8 +241,16 @@ export function OrchestratorChat({
           call.id &&
           !pending.existingToolCallIds.has(call.id),
       );
+    const procedureToolResult = stream.messages
+      .slice(requestIndex + 1)
+      .some(
+        (message) =>
+          message.type === "tool" &&
+          "name" in message &&
+          message.name === "show_procedure",
+      );
 
-    if (newProcedureCall) {
+    if (newProcedureCall || procedureToolResult) {
       pendingProcedureDecision.current = null;
       const procedureWindow = window.open("http://127.0.0.1:8765/", "_blank");
       if (procedureWindow) {
@@ -282,9 +290,9 @@ export function OrchestratorChat({
   return (
     <div className="radio-assistant-chat">
       <div className="radio-chat-toolbar">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+        <div className="flex items-center gap-2 text-sm font-semibold">
           <MessageSquare
-            className="size-4 text-emerald-300"
+            className="size-4"
             aria-hidden="true"
           />
           Rozmowa

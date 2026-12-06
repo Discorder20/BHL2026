@@ -334,7 +334,9 @@ export function DynamicBlock({
                     <Button
                       className="mt-3 h-auto p-0 text-xs text-emerald-300 hover:bg-transparent hover:text-emerald-200"
                       variant="ghost"
-                      onClick={() => onSuggestedPrompt(item.ask_prompt!)}
+                      onClick={() =>
+                        onSuggestedPrompt(`${item.title}. ${item.detail}`)
+                      }
                     >
                       Zmień widok
                     </Button>

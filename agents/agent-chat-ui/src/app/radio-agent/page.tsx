@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Loader2, Radio, Square } from "lucide-react";
 import { FlowGraph } from "@/components/radio-dashboard";
-import { LangGraphLogoSVG } from "@/components/icons/langgraph";
 import {
   stopMicrophoneCapture,
   type MicrophoneSession,
@@ -395,16 +394,6 @@ export default function RadioAgentPage() {
             <Radio className="size-4" />
           </span>
           <span className="agent-brand-name">Radio Agent</span>
-          <span className="agent-brand-divider" />
-          <span
-            className="agent-graph-logo"
-            aria-label="LangGraph"
-          >
-            <LangGraphLogoSVG
-              width={82}
-              height={16}
-            />
-          </span>
         </div>
         <div className="radio-agent-controls">
           <span

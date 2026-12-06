@@ -18,6 +18,10 @@ import {
 import { StreamProvider } from "@/providers/Stream";
 import { ThreadProvider } from "@/providers/Thread";
 import { getRadioGraphPhase, type RadioGraphPhase } from "@/lib/radio-graph";
+import {
+  formatUiChangePrompt,
+  UI_CHANGE_PROMPT_PARAM,
+} from "@/lib/ui-change-prompt";
 
 const radioStages: { id: RadioGraphPhase; label: string }[] = [
   { id: "capture", label: "Odbiór" },
@@ -109,8 +113,23 @@ export default function HomePage() {
     instruction = "Przygotuj aktualny ekran na podstawie dostępnych danych z radia.",
   ) => {
     setIsUpdatingScreen(true);
-    setOrchestratorPrompt(instruction);
+    setOrchestratorPrompt(formatUiChangePrompt(instruction));
   };
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const instruction = url.searchParams.get(UI_CHANGE_PROMPT_PARAM);
+    if (!instruction) return;
+
+    url.searchParams.delete(UI_CHANGE_PROMPT_PARAM);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+    setIsUpdatingScreen(true);
+    setOrchestratorPrompt(formatUiChangePrompt(instruction));
+  }, []);
 
   const listenerActive = feed?.listener?.active ?? false;
   const agentActive = feed?.progress?.active ?? false;
@@ -249,7 +268,9 @@ export default function HomePage() {
                                   className="agent-home-ui-action"
                                   type="button"
                                   onClick={() =>
-                                    void updateScreen(item.ask_prompt)
+                                    void updateScreen(
+                                      `${item.title}. ${item.detail}`,
+                                    )
                                   }
                                   disabled={isUpdatingScreen}
                                 >

@@ -1384,14 +1384,14 @@ body {
 }
 
 .agent-home-content {
-  width: min(1200px, 100%);
+  width: min(1560px, 100%);
   margin: 0 auto;
   padding: clamp(28px, 6vh, 60px) 28px 40px;
 }
 
 .agent-home-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.85fr);
+  grid-template-columns: minmax(0, 1.9fr) minmax(340px, 0.8fr);
   grid-template-areas:
     "chat ui"
     "chat radio";
@@ -1693,7 +1693,7 @@ body {
 }
 
 .agent-home-chat {
-  margin: 0 0 0 -28px;
+  margin: 0;
   border: 1px solid #e4e0d6;
   border-radius: 8px;
   background: #fbf9f4;
@@ -1711,11 +1711,11 @@ body {
 }
 
 .agent-home-chat-panel {
-  height: 480px;
+  height: max(560px, calc(100dvh - 250px));
   overflow: hidden;
   border: 1px solid #dedbd1;
   border-radius: 8px;
-  background: #0a0f15;
+  background: #fffdf8;
 }
 
 .agent-home-chat-panel .radio-assistant-chat {
@@ -2651,4 +2651,132 @@ body {
   .radio-source-dialog {
     padding: 17px;
   }
+}
+
+.agent-home-chat-panel .radio-chat-toolbar {
+  border-bottom-color: #e4e0d6;
+}
+
+.agent-home-chat-panel .radio-chat-toolbar > div:first-child {
+  color: #2e312b;
+}
+
+.agent-home-chat-panel .radio-chat-toolbar svg {
+  color: #496d50;
+}
+
+.agent-home-chat-panel .radio-new-thread {
+  color: #5f665a;
+}
+
+.agent-home-chat-panel .crisis-agent-status,
+.agent-home-chat-panel .crisis-agent-activity {
+  border-bottom-color: #e4e0d6;
+  color: #2e312b;
+}
+
+.agent-home-chat-panel .crisis-agent-status p,
+.agent-home-chat-panel .crisis-agent-activity-item p,
+.agent-home-chat-panel .crisis-agent-activity-state {
+  color: #74746c;
+}
+
+.agent-home-chat-panel .crisis-agent-activity-item {
+  color: #2e312b;
+}
+
+.agent-home-chat-panel
+  .crisis-agent-activity-item.is-complete
+  .crisis-agent-activity-indicator {
+  background: #496d50;
+}
+
+.agent-home-chat-panel .crisis-agent-message-activity {
+  border-left-color: #78917a;
+  color: #4b6a52;
+}
+
+.agent-home-chat-panel .radio-chat-messages {
+  scrollbar-color: #cfcabd transparent;
+}
+
+.agent-home-chat-panel .radio-chat-welcome h3 {
+  color: #2e312b;
+}
+
+.agent-home-chat-panel .radio-chat-welcome p {
+  color: #74746c;
+}
+
+.agent-home-chat-panel .radio-chat-welcome-icon {
+  border-color: #cddbcc;
+  background: #e8efe6;
+  color: #496d50;
+}
+
+.agent-home-chat-panel .radio-chat-example {
+  border-color: #dedbd1;
+  background: #f6f3eb;
+  color: #5f665a;
+}
+
+.agent-home-chat-panel .radio-chat-message {
+  max-width: 88%;
+  border-color: #cddbcc;
+  background: #eaf1e7;
+  color: #2e312b;
+  font-size: 0.86rem;
+}
+
+.agent-home-chat-panel .radio-chat-message.from-user {
+  border-color: #3d5d43;
+  background: #496d50;
+  color: #fffdf8;
+}
+
+.agent-home-chat-panel .radio-chat-message.from-user .radio-message-role {
+  color: #cfe3cf;
+}
+
+.agent-home-chat-panel .radio-chat-message.from-tool {
+  border-color: #e4e0d6;
+  background: #f6f3eb;
+  color: #5f665a;
+}
+
+.agent-home-chat-panel .radio-message-role {
+  color: #496d50;
+}
+
+.agent-home-chat-panel .radio-tool-details {
+  border-top-color: #e4e0d6;
+  color: #5f665a;
+}
+
+.agent-home-chat-panel .radio-tool-call code {
+  color: #5f665a;
+}
+
+.agent-home-chat-panel .radio-chat-thinking {
+  color: #496d50;
+}
+
+.agent-home-chat-panel .radio-chat-error {
+  color: #a44f42;
+}
+
+.agent-home-chat-panel .radio-chat-form {
+  border-top-color: #e4e0d6;
+}
+
+.agent-home-chat-panel .radio-chat-form textarea {
+  border-color: #dedbd1;
+  background: #fffdf8;
+  color: #2e312b;
+  font-size: 0.86rem;
+}
+
+.agent-home-chat-panel .radio-chat-form textarea::placeholder,
+.agent-home-chat-panel .radio-chat-footnote {
+  color: #8a8a80;
 }

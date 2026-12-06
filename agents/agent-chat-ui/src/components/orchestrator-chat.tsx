@@ -116,6 +116,19 @@ function toolArgsSummary(args: unknown): string {
     : serialized;
 }
 
+function activityLabel(activity: AgentActivity): string {
+  if (
+    activity.name === "task" &&
+    activity.args &&
+    typeof activity.args === "object" &&
+    "subagent_type" in activity.args &&
+    typeof activity.args.subagent_type === "string"
+  ) {
+    return `Kieruje do: ${subagentLabel(activity.args.subagent_type)}`;
+  }
+  return toolLabel(activity.name);
+}
+
 export function OrchestratorChat({
   suggestedPrompt,
   onSuggestedPromptHandled,
@@ -137,8 +150,6 @@ export function OrchestratorChat({
         : String(stream.error);
   const activity = getAgentActivity(stream.messages).slice(-4);
   const activeActivity = [...activity].reverse().find((item) => !item.complete);
-  const activeSubagents = stream.activeSubagents;
-  const currentSubagent = activeSubagents[activeSubagents.length - 1];
   const statusClass = errorMessage
     ? "is-error"
     : stream.isLoading
@@ -242,11 +253,9 @@ export function OrchestratorChat({
             {errorMessage
               ? "Sprawdź, czy backend orkiestratora jest uruchomiony."
               : stream.isLoading
-                ? currentSubagent
-                  ? `Kieruje do: ${subagentLabel(currentSubagent.toolCall.args.subagent_type)}`
-                  : activeActivity
-                    ? toolLabel(activeActivity.name)
-                    : "Analizuje zgłoszenie i sprawdza dostępne źródła."
+                ? activeActivity
+                  ? activityLabel(activeActivity)
+                  : "Analizuje zgłoszenie i wybiera właściwego agenta."
                 : "Oczekuje na pytanie. Wybierze właściwego agenta."}
           </p>
         </div>
@@ -283,34 +292,6 @@ export function OrchestratorChat({
             );
           })}
         </ol>
-      )}
-
-      {activeSubagents.length > 0 && (
-        <div className="crisis-agent-subagent-list">
-          <p className="crisis-agent-subagent-heading">Agenci w pracy</p>
-          <ol className="crisis-agent-activity">
-            {activeSubagents.map((subagent) => (
-              <li
-                className="crisis-agent-activity-item"
-                key={subagent.id}
-              >
-                <span
-                  className="crisis-agent-activity-indicator is-running"
-                  aria-hidden="true"
-                />
-                <div>
-                  <strong>
-                    {subagentLabel(subagent.toolCall.args.subagent_type)}
-                  </strong>
-                  {subagent.toolCall.args.description && (
-                    <p>{subagent.toolCall.args.description}</p>
-                  )}
-                </div>
-                <span className="crisis-agent-activity-state">Pracuje</span>
-              </li>
-            ))}
-          </ol>
-        </div>
       )}
 
       <div

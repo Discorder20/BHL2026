@@ -1,13 +1,12 @@
 """Główny graf kierujący zapytania do wyspecjalizowanych agentów."""
 
+from crisis_agent.agent import graph as crisis_agent
 from deepagents import create_deep_agent
 from deepagents.middleware.subagents import CompiledSubAgent
-
-from crisis_agent.agent import graph as crisis_agent
-from shared_models import model
 from ui_agent.agent import build_ui_agent
 
 from agent_orchestrator.prompts import SYSTEM_PROMPT
+from shared_models import model
 
 
 def build_orchestrator():

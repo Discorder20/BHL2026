@@ -58,7 +58,7 @@ Z katalogu repozytorium:
 ```bash
 uv sync --project agents --extra search
 cd agents/orchestrator
-PYTHONPATH=src:../crisis-agent/src:../ui-agent/src:.. \
+PYTHONPATH=src:../crisis-agent/src:../ui-agent/src:../radio-agent:.. \
   uv run --project .. --extra search langgraph dev \
   --config langgraph.json --port 2024
 ```
@@ -102,10 +102,13 @@ docker compose up --build
 ```
 
 Otwórz `http://localhost:3000`. Compose uruchamia Radio Agent na porcie 2025,
-orkiestrator (Crisis Agent + UI Agent) na 2024 i frontend. Orkiestrator ma
+orkiestrator (Crisis Agent + UI Agent) na 2024, panel procedur na 8765 i frontend. Orkiestrator ma
 dostęp do bazy radia, bo UI Agent zapisuje w niej ekran i preferencje; narzędzia
 Crisis Agenta otwierają bazę wyłącznie do odczytu. Dane i nagrania pozostają na
 dysku po zatrzymaniu kontenerów.
+Kryzysowe narzędzia lokalne oraz graf encji są dostępne w Crisis Agencie przez
+orkiestrator; graf encji i kopie narzędzi są przechowywane oddzielnie od
+`radio.db`. Rysunkowy panel procedur jest dostępny pod `http://localhost:8765`.
 TTS jest domyślnie wyłączony, bo kontener nie ma wyjścia audio. Jeśli model/API
 działa w osobnym kontenerze `llm-proxy`, podłącz go do istniejącej sieci
 Docker `llm-net`. Kontenery `orchestrator` i `radio` łączą się z nim pod adresem

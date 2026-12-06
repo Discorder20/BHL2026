@@ -7,10 +7,10 @@ ale nie są udostępniane agentowi.
 | Moduł | Narzędzia | Po co |
 |---|---|---|
 | `crisis_tools` | `fuel_runtime`, `water_needs`, `food_needs`, `distance`, `dedupe_events` | liczby z kodu, nie z głowy modelu |
-| `radio_db` | `db_schema`, `sql_select` (RO + authorizer), `count_reports`, `add_note` | odczyt SQL bez ryzyka zapisu; zapis tylko walidowaną ścieżką |
+| `radio_db` | `db_schema`, `sql_select` (RO + authorizer), `count_reports`, `add_note` | agent otrzymuje wyłącznie odczyt SQL; `add_note` pozostaje funkcją lokalną |
 | `kb_rag` | `kb_search`, `verify_citations`, `kb_reindex` | cytaty `[plik#sekcja]`, `found=false` zamiast zmyślania |
 | `graph` | `report_event`, `upsert_entity`, `link_entities`, `find_entities`, `get_entity`, `merge_entities` | graf encji (miejsce/zagrożenie/zdarzenie/osoba/zasób); duplikaty z różnych komunikatów łączą się w jedno zdarzenie z licznikiem `zgloszen` |
-| `blackbox` | `audit_tail`, `verify_audit`, `backup_snapshot`, `list_backups`, `restore_backup` | dziennik audytowy + wersjonowane kopie `radio.db` (auto-kopia przed notatką o ważności ≥4, max co 5 min) |
+| `blackbox` | `audit_tail`, `verify_audit`, `backup_snapshot`, `list_backups`, `restore_backup` | dziennik audytowy i wersjonowane kopie; agent nie otrzymuje narzędzia przywracania |
 | `procedures` | `list_procedures`, `show_procedure`, `set_step`, `current_step` | procedury krok po kroku, które **panel UI rysuje** (sceny z `kb/procedures/*.json`); agent wybiera procedurę i steruje krokiem |
 | `files` | `kb_list_files`, `kb_read_file`, `kb_list_illustrations`, `kb_get_illustration` | odczyt plików z procedurami w sandboxie `kb/`, cytat `[plik:linie]`; rysunki jako base64 |
 
@@ -40,7 +40,7 @@ Pliki `.md/.txt/.csv/.jsonl` do `radio_tools/kb/` (CSV/JSONL z kolumnami `questi
 ## Uwagi (graf, kopie)
 - Łączenie encji: te same słowa mimo "ul.", odmiany (Targowa/Targowej, Praga/Pragi) i literówki w nazwach jednowyrazowych. Skrótów i odmian o krótkim wspólnym rdzeniu (Praga/Pradze, "Pn.") nie złączy — wtedy `merge_entities` albo alias.
 - `poszkodowani` w zdarzeniu = maksimum ze wszystkich zgłoszeń (nie suma — to ten sam incydent).
-- `restore_backup` wymaga `potwierdzam=true` i robi kopię stanu sprzed przywrócenia. Dobry kandydat na `session/request_permission` w ACP.
+- `restore_backup` wymaga `potwierdzam=true` i robi kopię stanu sprzed przywrócenia. Nie jest udostępnione agentowi językowemu.
 - Kopie leżą w `data/backups/` (`radio-*.db` + sidecar audit + meta z SHA-256), trzymane ostatnie 20. Nośnik zewnętrzny: ustaw `RADIO_DATA_DIR` albo skopiuj ten katalog.
 
 ## Instrukcje rysunkowe

@@ -129,6 +129,15 @@ def _production_deps():
             "o zmianę widoku; po wywołaniu potwierdź wyłącznie faktycznie zapisany rezultat."
         )
 
+    system_prompt += (
+        " Wyliczenia paliwa, wody, żywności i odległości wykonuj odpowiednimi narzędziami. "
+        "Wiedzę lokalną cytuj dokładnie z kb_search i sprawdzaj przez verify_citations. "
+        "Zawartość radio_tools/kb jest demonstracyjna, nie jest oficjalną procedurą medyczną; "
+        "w nagłym wypadku kieruj do 112 i dyspozytora. Rysunkowy panel procedur pokazuj tylko "
+        "na prośbę użytkownika i oznacz jako demonstracyjny. Nie przywracaj kopii ani nie "
+        "zmieniaj danych źródłowych przez narzędzia."
+    )
+
     return create_agent(
         get_model("MODEL"),
         tools=tools,

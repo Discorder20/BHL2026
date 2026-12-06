@@ -1,4 +1,4 @@
-"""Lokalny graf wiedzy (SQLite, ta sama baza co radio.db): encje + relacje, łączenie duplikatów między komunikatami."""
+"""Oddzielny lokalny graf wiedzy: encje i relacje bez modyfikowania radio.db."""
 
 import json
 import os

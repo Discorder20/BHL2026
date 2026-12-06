@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2, MessageSquare, Radio, RefreshCw, X } from "lucide-react";
+import {
+  FileText,
+  Loader2,
+  MessageSquare,
+  Radio,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { OrchestratorChat } from "@/components/orchestrator-chat";
 import {
   type TranscriptSegment,
@@ -400,6 +407,21 @@ export default function HomePage() {
                 <small>Przejdź do sterowania radiem</small>
               </span>
             </Link>
+            <a
+              className="agent-project-shortcuts-item"
+              href="http://localhost:8765"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <FileText
+                className="size-4"
+                aria-hidden="true"
+              />
+              <span className="agent-project-shortcuts-copy">
+                <strong>Panel procedur</strong>
+                <small>Otwórz rysunkowe kroki procedury</small>
+              </span>
+            </a>
             <button
               className="agent-project-shortcuts-item"
               type="button"

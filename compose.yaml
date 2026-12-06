@@ -23,7 +23,7 @@ services:
     env_file:
       - ./agents/.env
     environment:
-      PYTHONPATH: /app/agents/radio-agent/src:/app/agents
+      PYTHONPATH: /app/agents/radio-agent/src:/app/agents/radio-agent:/app/agents
       RADIO_DB: /app/agents/radio-agent/data/radio.db
       RADIO_PROCEDURES_DB: /app/agents/radio-agent/data/procedures.db
       RADIO_BACKUP_LOCAL_DIR: /app/agents/radio-agent/data/backups
@@ -36,6 +36,31 @@ services:
       - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:2025:2025"
+    volumes:
+      - ./agents/radio-agent/data:/app/agents/radio-agent/data
+    init: true
+
+  procedure-ui:
+    build:
+      context: ./agents
+      dockerfile: Dockerfile
+    working_dir: /app/agents/radio-agent
+    command:
+      - uv
+      - run
+      - --project
+      - /app/agents
+      - python
+      - -m
+      - radio_tools.ui
+      - --port
+      - "8765"
+    environment:
+      PYTHONPATH: /app/agents/radio-agent:/app/agents
+      RADIO_DB: /app/agents/radio-agent/data/radio.db
+      RADIO_DATA_DIR: /app/agents/radio-agent/data
+    ports:
+      - "127.0.0.1:8765:8765"
     volumes:
       - ./agents/radio-agent/data:/app/agents/radio-agent/data
     init: true
@@ -64,7 +89,7 @@ services:
     env_file:
       - ./agents/.env
     environment:
-      PYTHONPATH: /app/agents/orchestrator/src:/app/agents/crisis-agent/src:/app/agents/ui-agent/src:/app/agents
+      PYTHONPATH: /app/agents/orchestrator/src:/app/agents/crisis-agent/src:/app/agents/ui-agent/src:/app/agents/radio-agent:/app/agents
       RADIO_DB: /app/agents/radio-agent/data/radio.db
       LLM_BASE_URL: http://llm-proxy:4000/v1
     networks:
@@ -101,6 +126,7 @@ services:
     depends_on:
       - radio
       - orchestrator
+      - procedure-ui
     ports:
       - "127.0.0.1:3000:3000"
     volumes:

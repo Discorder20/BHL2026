@@ -4,7 +4,9 @@
   "description": "Retro radio desktop app in Electron for microphone transcription using Google Speech-to-Text via main.py",
   "main": "electron/main.js",
   "scripts": {
-    "start": "node electron/start.js"
+    "start": "node electron/start.js",
+    "setup:acp": "node scripts/setup-acp.js",
+    "setup:acp:install": "node scripts/setup-acp.js --install"
   },
   "keywords": [
     "electron",

@@ -20,8 +20,10 @@ Aplikacja desktopowa w **Electronie** stylizowana na klasyczne retro radio, łą
 ```text
 radio/
 ├── main.py                        # Konwersja audio (ffmpeg) i transkrypcja Google Speech-to-Text
-├── package.json                   # Konfiguracja projektu Electron (`npm start`)
-├── acp.json                       # Konfiguracja JetBrains ACP + MCP
+├── package.json                   # Konfiguracja projektu Electron (`npm start`, `npm run setup:acp`)
+├── acp.json                       # Konfiguracja JetBrains ACP + MCP (katalog główny)
+├── scripts/
+│   └── setup-acp.js               # Automatyczny generator lokalnych ścieżek dla acp.json i mcp.json
 ├── electron/
 │   ├── start.js                   # Launcher czyszczący ELECTRON_RUN_AS_NODE przed startem Electrona
 │   ├── main.js                    # Proces główny Electrona, IPC, sprawdzanie Wi-Fi, daemon BLE
@@ -36,6 +38,7 @@ radio/
 │   ├── tools.py                   # Narzędzia agenta (notatki.txt, snapshoty, wysyłka BT)
 │   ├── bluetooth_bridge.py        # Serwer Windows WinRT BLE GATT do powiadomień na Androida
 │   ├── acp_server.py              # Serwer Agent Client Protocol (ACP v1) po stdio
+│   ├── acp.json                   # Konfiguracja JetBrains ACP + MCP (wewnątrz security_agent/)
 │   ├── mcp_server.py              # Serwer MCP (FastMCP) udostępniający 8 narzędzi w JetBrains
 │   └── mcp.json                   # Gotowy snippet MCP do ustawień JetBrains IDE
 └── android_app/                   # Natywny projekt Android Studio (Kotlin, BLE Foreground Service)
@@ -157,16 +160,27 @@ Więcej szczegółów znajdziesz w [android_app/README.md](android_app/README.md
 
 Projekt zawiera gotowe serwery **ACP** (`security_agent/acp_server.py`) i **MCP** (`security_agent/mcp_server.py`), które pozwalają uruchamiać funkcje agenta bezpośrednio z IntelliJ IDEA, PyCharm, WebStorm, Rider itp.
 
-1. **Dostosuj ścieżki absolutne** w plikach [acp.json](acp.json) oraz [security_agent/mcp.json](security_agent/mcp.json) do katalogu, w którym sklonowałeś repozytorium oraz do Twojego interpretera Python (np. `<folder_projektu>\.venv\Scripts\python.exe`).
-2. **Skopiuj `acp.json`** do katalogu globalnego JetBrains:
-   ```powershell
-   New-Item -ItemType Directory -Force "$env:USERPROFILE\.jetbrains" | Out-Null
-   Copy-Item ".\acp.json" "$env:USERPROFILE\.jetbrains\acp.json"
-   ```
-   *(Jeśli masz już istniejący `~/.jetbrains/acp.json`, dopisz tylko blok `"Radio Security Agent (gemma4:e2b)"` do sekcji `agent_servers`.)*
-3. **Udostępnienie narzędzi dowolnemu agentowi w JetBrains (MCP):**
-   - W IDE otwórz **Settings → Tools → AI Assistant → Model Context Protocol (MCP)** i dodaj konfigurację z [security_agent/mcp.json](security_agent/mcp.json).
-   - Zrestartuj okno **AI Chat** — zyskasz zarówno agenta `Radio Security Agent (gemma4:e2b)`, jak i 8 narzędzi MCP (`analyze_security_transcript`, `read_latest_transcript`, `read_security_notes`, `append_security_note`, `capture_webpage_snapshot`, `list_saved_snapshots`, `manage_link_queue`, `check_agent_status`) dostępnych dla każdego innego agenta w IDE.
+Ponieważ JetBrains `acp.json` wymaga **pełnych ścieżek absolutnych** (nie rozwija makr typu `$PROJECT_DIR$` ani `~`), po sklonowaniu repozytorium na nowym komputerze wystarczy uruchomić wbudowany skrypt konfiguracyjny:
+
+### 1. Wygenerowanie lokalnych plików `acp.json` i `mcp.json`
+```powershell
+npm run setup:acp
+```
+Polecenie automatycznie wykrywa bieżący folder projektu oraz lokalnego Pythona (`.venv` lub Pythona z systemu) i aktualizuje:
+- `acp.json` (w katalogu głównym),
+- `security_agent/acp.json` (w katalogu wewnętrznym agenta),
+- `security_agent/mcp.json`.
+
+### 2. Automatyczna instalacja w globalnym `~/.jetbrains/acp.json`
+Aby od razu dopisać/zaktualizować agenta w globalnej konfiguracji JetBrains (`%USERPROFILE%\.jetbrains\acp.json`, bez nadpisywania innych istniejących agentów):
+```powershell
+npm run setup:acp:install
+```
+*(Opcjonalnie możesz wymusić konkretnego Pythona przez zmienną `$env:PYTHON_PATH` przed uruchomieniem skryptu.)*
+
+### 3. Udostępnienie narzędzi dowolnemu agentowi w JetBrains (MCP)
+- W IDE otwórz **Settings → Tools → AI Assistant → Model Context Protocol (MCP)** i wklej wygenerowaną zawartość [security_agent/mcp.json](security_agent/mcp.json).
+- Zrestartuj okno **AI Chat** — zyskasz zarówno agenta `Radio Security Agent (gemma4:e2b)`, jak i 8 narzędzi MCP (`analyze_security_transcript`, `read_latest_transcript`, `read_security_notes`, `append_security_note`, `capture_webpage_snapshot`, `list_saved_snapshots`, `manage_link_queue`, `check_agent_status`) dostępnych dla każdego innego agenta w IDE.
 
 ---
 

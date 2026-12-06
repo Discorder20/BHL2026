@@ -1092,6 +1092,10 @@ body {
   color: #2e312b;
 }
 
+.agent-home-page {
+  overflow-y: auto;
+}
+
 .agent-header {
   display: flex;
   min-height: 54px;
@@ -1148,6 +1152,235 @@ body {
 
 .agent-header-actions {
   gap: 16px;
+}
+
+.agent-home-nav {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+
+.agent-home-nav a {
+  color: #5f665c;
+  font-size: 0.72rem;
+  text-decoration: none;
+}
+
+.agent-home-nav a:hover {
+  color: #304b35;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.agent-home-listen {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #d7ddcf;
+  border-radius: 6px;
+  background: #edf1e9;
+  padding: 0 10px;
+  color: #496d50 !important;
+  font-weight: 600;
+  text-decoration: none !important;
+}
+
+.agent-home-listen:hover {
+  border-color: #9bab92;
+  background: #e7ede3;
+}
+
+.agent-home-content {
+  width: min(680px, 100%);
+  margin: 0 auto;
+  padding: clamp(52px, 11vh, 108px) 28px 48px;
+}
+
+.agent-home-eyebrow {
+  margin: 0 0 8px;
+  color: #77776d;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.agent-home-content h1 {
+  margin: 0 0 30px;
+  color: #30332d;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2rem, 5vw, 2.8rem);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+.agent-home-live {
+  margin-bottom: 30px;
+  border: 1px solid #e4e0d6;
+  border-left: 3px solid #d5d2c8;
+  background: #fbf9f4;
+  padding: 14px 16px;
+}
+
+.agent-home-live-heading {
+  display: flex;
+  min-height: 18px;
+  align-items: center;
+  gap: 8px;
+  color: #555950;
+  font-size: 0.72rem;
+}
+
+.agent-home-live-heading strong {
+  font-weight: 650;
+}
+
+.agent-home-live-heading > span:last-child {
+  margin-left: auto;
+  color: #85847b;
+  font-size: 0.68rem;
+}
+
+.agent-home-summary {
+  margin: 14px 0 0 15px;
+}
+
+.agent-home-summary h2 {
+  margin: 0 0 5px;
+  color: #77776d;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.agent-home-summary p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: #454940;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.91rem;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.agent-home-live-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #aaa99e;
+}
+
+.agent-home-live-dot.is-active {
+  background: #496d50;
+  box-shadow: 0 0 0 3px rgb(73 109 80 / 0.12);
+}
+
+.agent-home-live-dot.is-working {
+  background: #ad7c45;
+}
+
+.agent-home-live-dot.is-error {
+  background: #ad5b4f;
+}
+
+.agent-home-live.is-active {
+  border-left-color: #78917a;
+}
+
+.agent-home-live.is-error {
+  border-left-color: #ad5b4f;
+}
+
+.agent-home-mini-graph {
+  margin-top: 16px;
+  border-top: 1px solid #e4e0d6;
+  padding-top: 12px;
+}
+
+.agent-home-mini-graph .radio-flow-graph {
+  max-width: 320px;
+  margin: 0 auto;
+  border-color: #e4e0d6;
+  border-radius: 8px;
+  background: #fffdf8;
+  padding: 8px;
+}
+
+.agent-home-mini-graph .radio-flow-graph svg {
+  width: min(100%, 320px);
+}
+
+.agent-home-mini-graph .radio-flow-edges {
+  fill: #7d7f75;
+}
+
+.agent-home-mini-graph .radio-flow-edges path {
+  stroke: #c9c6bc;
+}
+
+.agent-home-mini-graph .radio-flow-edges marker path {
+  fill: #898b81;
+}
+
+.agent-home-mini-graph .radio-flow-node rect {
+  fill: #f6f3eb;
+  stroke: #dcd8ce;
+}
+
+.agent-home-mini-graph .radio-flow-node text {
+  fill: #5a5d54;
+}
+
+.agent-home-mini-graph .radio-flow-node.is-current rect {
+  fill: #edf1e9;
+  stroke: #78917a;
+}
+
+.agent-home-mini-graph .radio-flow-node.is-current text {
+  fill: #334b35;
+}
+
+.agent-home-mini-graph .radio-flow-node.is-past rect {
+  fill: #f0eee7;
+  stroke: #c7c9bd;
+}
+
+.agent-home-mini-graph .radio-flow-node.is-past text {
+  fill: #62685d;
+}
+
+.agent-home-mini-graph .radio-flow-legend {
+  justify-content: center;
+  color: #74746c;
+  font-size: 0.62rem;
+}
+
+.agent-home-mini-graph .radio-flow-legend i.is-current {
+  background: #496d50;
+}
+
+.agent-home-mini-graph .radio-flow-legend i.is-past {
+  background: #8d9886;
+}
+
+.agent-home-stage {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 10px 0 0;
+  border-top: 1px solid #e4e0d6;
+  padding: 10px 0 0;
+  color: #77776d;
+  font-size: 0.72rem;
+}
+
+.agent-home-stage strong {
+  color: #454940;
+  font-weight: 600;
 }
 
 .agent-top-status,
@@ -1389,6 +1622,10 @@ body {
     gap: 6px;
   }
 
+  .agent-home-content {
+    padding: 64px 20px 36px;
+  }
+
   .agent-brand-name {
     font-size: 0.92rem;
   }
@@ -1456,5 +1693,545 @@ body {
 
   .agent-screen-content {
     padding: 16px 17px;
+  }
+}
+
+.agent-radio-page-link,
+.radio-agent-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #5f665c;
+  font-size: 0.76rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.agent-radio-page-link:hover,
+.radio-agent-back:hover {
+  color: #304b35;
+}
+
+.radio-agent-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.radio-agent-main {
+  display: grid;
+  width: 100%;
+  max-width: 1600px;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.4fr) minmax(330px, 0.8fr);
+  align-content: start;
+  align-items: start;
+  gap: 18px;
+  align-self: center;
+  overflow-y: auto;
+  padding: 28px 24px;
+}
+
+.radio-agent-sidebar {
+  position: sticky;
+  top: 12px;
+  min-width: 0;
+  max-height: calc(100dvh - 112px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.radio-agent-graph-panel {
+  border: 1px solid #e4e0d6;
+  border-radius: 12px;
+  background: #fbf9f4;
+  padding: 22px;
+}
+
+.radio-agent-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #e4e0d6;
+  padding: 0 4px 14px;
+}
+
+.radio-agent-heading h1 {
+  margin: 0;
+  color: #30332d;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.25rem, 2vw, 1.65rem);
+  font-weight: 600;
+}
+
+.radio-agent-heading p {
+  margin: 0;
+  color: #74746c;
+  font-size: 0.78rem;
+}
+
+.radio-agent-page .radio-flow-graph {
+  max-width: 100%;
+  margin: 16px auto 0;
+  border-color: #e4e0d6;
+  border-radius: 9px;
+  background: #fffdf8;
+  padding: 20px;
+}
+
+.radio-agent-page .radio-flow-graph svg {
+  width: min(100%, 900px);
+}
+
+.radio-agent-page .radio-flow-edges {
+  fill: #7d7f75;
+}
+
+.radio-agent-page .radio-flow-edges path {
+  stroke: #c9c6bc;
+}
+
+.radio-agent-page .radio-flow-edges marker path {
+  fill: #898b81;
+}
+
+.radio-agent-page .radio-flow-node rect {
+  fill: #f6f3eb;
+  stroke: #dcd8ce;
+}
+
+.radio-agent-page .radio-flow-node text {
+  fill: #5a5d54;
+}
+
+.radio-agent-page .radio-flow-node.is-current rect {
+  fill: #edf1e9;
+  stroke: #78917a;
+}
+
+.radio-agent-page .radio-flow-node.is-current text {
+  fill: #334b35;
+}
+
+.radio-agent-page .radio-flow-node.is-past rect {
+  fill: #f0eee7;
+  stroke: #c7c9bd;
+}
+
+.radio-agent-page .radio-flow-node.is-past text {
+  fill: #62685d;
+}
+
+.radio-agent-page .radio-flow-legend {
+  justify-content: center;
+  color: #74746c;
+  font-size: 0.72rem;
+}
+
+.radio-agent-page .radio-flow-legend i.is-current {
+  background: #496d50;
+}
+
+.radio-agent-page .radio-flow-legend i.is-past {
+  background: #8d9886;
+}
+
+.radio-agent-insights {
+  margin-top: 0;
+  border: 1px solid #e4e0d6;
+  border-left: 3px solid #78917a;
+  background: #fbf9f4;
+  padding: 18px 20px;
+}
+
+.radio-agent-insights-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.radio-agent-insights-heading h2 {
+  margin: 0;
+  color: #393d36;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+
+.radio-agent-insights-heading p {
+  margin: 5px 0 0;
+  color: #85847b;
+  font-size: 0.7rem;
+}
+
+.radio-agent-insights-status {
+  flex: 0 0 auto;
+  border: 1px solid #dedbd1;
+  border-radius: 20px;
+  padding: 4px 9px;
+  color: #77776d;
+  font-size: 0.65rem;
+}
+
+.radio-agent-insights-status.is-active {
+  border-color: #d7ddcf;
+  background: #edf1e9;
+  color: #496d50;
+}
+
+.radio-agent-insights-summary {
+  margin: 14px 0 0;
+  color: #454940;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.94rem;
+  line-height: 1.65;
+}
+
+.radio-agent-insight {
+  margin-top: 13px;
+  border-top: 1px solid #e4e0d6;
+  padding-top: 12px;
+}
+
+.radio-agent-insight-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.radio-agent-insight-meta strong {
+  color: #454940;
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.radio-agent-insight-meta > span {
+  flex: 0 0 auto;
+  color: #85847b;
+  font-size: 0.65rem;
+}
+
+.radio-agent-insight > p,
+.radio-agent-insights-empty {
+  margin: 6px 0 0;
+  color: #66675f;
+  font-size: 0.77rem;
+  line-height: 1.55;
+}
+
+.radio-agent-details {
+  margin-top: 12px;
+  border-top: 1px solid #e4e0d6;
+}
+
+.radio-agent-detail {
+  border-bottom: 1px solid #e4e0d6;
+  padding: 0 4px;
+}
+
+.radio-agent-detail.is-current {
+  border-left: 2px solid #78917a;
+  background: #f8f8f2;
+  padding-left: 10px;
+}
+
+.radio-agent-detail.is-complete {
+  border-left: 2px solid #c7c9bd;
+  padding-left: 10px;
+}
+
+.radio-agent-detail summary {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #42463e;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.radio-agent-detail summary::-webkit-details-marker {
+  display: none;
+}
+
+.radio-agent-detail summary::after {
+  color: #85847b;
+  content: "+";
+  font-size: 1.1rem;
+  font-weight: 400;
+}
+
+.radio-agent-detail[open] summary::after {
+  content: "-";
+}
+
+.radio-agent-detail summary span:last-child {
+  margin-left: auto;
+  color: #85847b;
+  font-size: 0.68rem;
+  font-weight: 400;
+}
+
+.radio-agent-detail.is-current summary {
+  color: #334b35;
+}
+
+.radio-agent-phase-state {
+  border-radius: 12px;
+  background: #f0eee7;
+  padding: 3px 8px;
+  color: #77776d !important;
+}
+
+.radio-agent-detail.is-current .radio-agent-phase-state {
+  background: #e7ede3;
+  color: #496d50 !important;
+}
+
+.radio-agent-detail.is-complete .radio-agent-phase-state {
+  background: #eeece4;
+  color: #62685d !important;
+}
+
+.radio-agent-detail.is-next .radio-agent-phase-state {
+  background: #f4ede2;
+  color: #8b6943 !important;
+}
+
+.radio-agent-detail > p {
+  margin: 0 0 12px;
+  color: #66675f;
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+
+.radio-agent-transcript,
+.radio-agent-output-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.radio-agent-transcript li,
+.radio-agent-output-list li {
+  border-left: 2px solid #d5dacd;
+  padding: 3px 0 3px 11px;
+}
+
+.radio-agent-transcript time {
+  color: #89877e;
+  font-size: 0.66rem;
+}
+
+.radio-agent-transcript p {
+  margin: 3px 0 0;
+  color: #454940;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.radio-agent-output-list li {
+  display: grid;
+  gap: 3px;
+}
+
+.radio-agent-output-list strong {
+  color: #454940;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.radio-agent-output-list span {
+  color: #66675f;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.radio-agent-summary {
+  border-left: 2px solid #78917a;
+  padding-left: 11px;
+  color: #454940 !important;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.84rem !important;
+}
+
+.radio-source-backdrop {
+  position: fixed;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgb(37 39 34 / 0.42);
+  padding: 18px;
+  inset: 0;
+}
+
+.radio-source-dialog {
+  width: min(100%, 480px);
+  border: 1px solid #e4e0d6;
+  border-radius: 12px;
+  background: #fbf9f4;
+  padding: 22px;
+  box-shadow: 0 20px 60px rgb(34 35 30 / 0.2);
+}
+
+.radio-source-dialog-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.radio-source-overline {
+  color: #85847b;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.radio-source-dialog h2 {
+  margin: 5px 0 0;
+  color: #30332d;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.radio-source-cancel {
+  border: 0;
+  background: transparent;
+  padding: 5px;
+  color: #77786f;
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.radio-source-options {
+  display: grid;
+  gap: 8px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.radio-source-options label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border: 1px solid #e4e0d6;
+  border-radius: 8px;
+  background: #fffdf8;
+  padding: 11px 12px;
+  cursor: pointer;
+}
+
+.radio-source-options input {
+  accent-color: #496d50;
+}
+
+.radio-source-options label > span {
+  display: grid;
+  gap: 3px;
+}
+
+.radio-source-options strong {
+  color: #42463e;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.radio-source-options small {
+  color: #85847b;
+  font-size: 0.7rem;
+}
+
+.radio-custom-url {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  color: #62645c;
+  font-size: 0.75rem;
+}
+
+.radio-custom-url input {
+  width: 100%;
+  border: 1px solid #d9d6cb;
+  border-radius: 7px;
+  background: #fffefa;
+  padding: 9px 10px;
+  color: #30332d;
+  font: inherit;
+}
+
+.radio-source-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+@media (max-width: 1000px) {
+  .radio-agent-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .radio-agent-sidebar {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 760px) {
+  .agent-radio-page .agent-header {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 10px 12px;
+  }
+
+  .agent-radio-page .agent-brand {
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .radio-agent-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .radio-agent-main {
+    padding: 16px 12px;
+  }
+
+  .radio-agent-graph-panel {
+    padding: 14px 10px;
+  }
+
+  .radio-agent-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .radio-agent-page .radio-flow-graph {
+    padding: 8px 4px;
+  }
+
+  .radio-agent-insights {
+    padding: 14px;
+  }
+
+  .radio-source-dialog {
+    padding: 17px;
   }
 }

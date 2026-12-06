@@ -16,6 +16,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  stopMicrophoneCapture,
+  type MicrophoneSession,
+} from "@/lib/radio-microphone";
+import { getRadioGraphPhase } from "@/lib/radio-graph";
 
 export type TranscriptSegment = {
   id: number;
@@ -73,31 +78,6 @@ type RadioRecording = {
 const CONFIGURED_STREAM_SOURCE = "__configured_stream__";
 const MICROPHONE_SOURCE = "__microphone__";
 
-type MicrophoneSession = {
-  stream: MediaStream;
-  recorder: MediaRecorder;
-  pendingUploads: Promise<void>;
-  uploadError: string | null;
-};
-
-async function stopMicrophoneCapture(
-  session: MicrophoneSession,
-): Promise<void> {
-  try {
-    if (session.recorder.state !== "inactive") {
-      await new Promise<void>((resolve) => {
-        session.recorder.addEventListener("stop", () => resolve(), {
-          once: true,
-        });
-        session.recorder.stop();
-      });
-    }
-    await session.pendingUploads;
-  } finally {
-    session.stream.getTracks().forEach((track) => track.stop());
-  }
-}
-
 type RadioDashboardData = {
   generated_at: number;
   events: RadioEvent[];
@@ -129,16 +109,6 @@ const graphNodes = [
 ];
 
 const graphOrder = graphNodes.map(({ id }) => id);
-const graphPhaseByNode: Record<string, string> = {
-  capture: "capture",
-  transcribe: "transcribe",
-  summarize: "analyze",
-  save_notes: "analyze",
-  save_events: "analyze",
-  curate_ui: "publish",
-  approve: "publish",
-  speak: "publish",
-};
 
 function FlowNode({
   id,
@@ -189,16 +159,14 @@ function FlowNode({
   );
 }
 
-function FlowGraph({
+export function FlowGraph({
   activeNode,
   complete,
 }: {
   activeNode: string | null;
   complete: boolean;
 }) {
-  const activePhase = activeNode
-    ? (graphPhaseByNode[activeNode] ?? null)
-    : null;
+  const activePhase = getRadioGraphPhase(activeNode);
 
   return (
     <div className="radio-flow-graph">

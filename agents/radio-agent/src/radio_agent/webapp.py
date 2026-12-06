@@ -110,6 +110,21 @@ def _stream_host(url: str) -> str | None:
     return host
 
 
+def _custom_stream_host(url: object) -> str | None:
+    if not isinstance(url, str) or len(url) > 2048:
+        return None
+    host = _stream_host(url)
+    if host is None:
+        return None
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return None
+    if parsed.username is not None or parsed.password is not None:
+        return None
+    return host
+
+
 def _resolve_recording(name: object) -> Path | None:
     if not isinstance(name, str) or not name:
         return None
@@ -205,6 +220,21 @@ async def radio_start(request: Request) -> JSONResponse:
         if stream_host is None:
             return JSONResponse(
                 {"error": "Configure a valid stream URL in RADIO_URL"},
+                status_code=422,
+            )
+        source = source_url
+        source_label = f"Strumień · {stream_host}"
+    elif "stream_url" in body:
+        source_url = body["stream_url"]
+        if not isinstance(source_url, str):
+            return JSONResponse(
+                {"error": "Enter a valid stream URL without embedded credentials"},
+                status_code=422,
+            )
+        stream_host = _custom_stream_host(source_url)
+        if stream_host is None:
+            return JSONResponse(
+                {"error": "Enter a valid stream URL without embedded credentials"},
                 status_code=422,
             )
         source = source_url

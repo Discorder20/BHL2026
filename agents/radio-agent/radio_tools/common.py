@@ -95,7 +95,7 @@ def verify_audit_chain() -> dict:
                         ).hexdigest()
                     except (KeyError, json.JSONDecodeError, TypeError):
                         return {"ok": False, "broken_at": n}
-                    if entry["prev"] != prev or expected != digest:
+                    if entry.get("prev") != prev or expected != digest:
                         return {"ok": False, "broken_at": n}
                     prev, n = digest, n + 1
         except FileNotFoundError:

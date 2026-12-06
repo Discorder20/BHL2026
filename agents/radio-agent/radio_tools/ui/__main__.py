@@ -1,4 +1,4 @@
-"""Lokalny panel operatora: python -m radio_tools.ui [--port 8765]  (tylko 127.0.0.1, bez Internetu)."""
+"""Lokalny panel operatora: python -m radio_tools.ui [--host HOST] [--port 8765]."""
 
 import argparse
 import json
@@ -51,10 +51,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
-    port = ap.parse_args().port
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"Panel operatora: http://127.0.0.1:{port}  (Ctrl+C = stop)")
+    args = ap.parse_args()
+    srv = ThreadingHTTPServer((args.host, args.port), Handler)
+    print(f"Panel operatora: http://{args.host}:{args.port}  (Ctrl+C = stop)")
     srv.serve_forever()
 
 

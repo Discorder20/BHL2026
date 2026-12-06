@@ -94,6 +94,8 @@ def test_audit_chain(env):
     lines[0] = json.dumps(e)
     (env / "audit.jsonl").write_text("\n".join(lines) + "\n")
     assert common.verify_audit_chain()["ok"] is False
+    (env / "audit.jsonl").write_text('{"hash":"broken"}\n')
+    assert common.verify_audit_chain() == {"ok": False, "broken_at": 0}
 
 
 def test_kb(env, monkeypatch):
@@ -118,6 +120,7 @@ def test_get_tools(env, monkeypatch):
 
     tools = {t.name: t for t in radio_tools.get_tools()}
     assert {"fuel_runtime", "sql_select", "kb_search", "verify_citations"} <= set(tools)
+    assert not {"add_note", "merge_entities", "restore_backup"} & set(tools)
     assert tools["fuel_runtime"].invoke({"litry": 100, "zuzycie_l_h": 5})["godziny"] == 18.0
     assert "Sphere" in tools["water_needs"].invoke({"osoby": 1, "dni": 1})["zrodlo_normy"]
     assert tools["fuel_runtime"].description.startswith("Ile godzin")

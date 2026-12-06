@@ -1,5 +1,5 @@
 {
-  "dependencies": ["..", "."],
+  "dependencies": ["..", ".", "../radio-agent"],
   "graphs": {
     "agent": "./src/crisis_agent/agent.py:graph"
   },

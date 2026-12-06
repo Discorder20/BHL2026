@@ -4,7 +4,7 @@ import base64
 import os
 from pathlib import Path
 
-from radio_tools.common import audited, ROOT, norm
+from radio_tools.common import ROOT, audited, norm
 
 MAX_BYTES = 20_000
 MAX_IMG = 1_500_000

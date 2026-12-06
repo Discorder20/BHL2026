@@ -106,7 +106,7 @@ orkiestrator (Crisis Agent + UI Agent) na 2024, panel procedur na 8765 i fronten
 dostęp do bazy radia, bo UI Agent zapisuje w niej ekran i preferencje; narzędzia
 Crisis Agenta otwierają bazę wyłącznie do odczytu. Dane i nagrania pozostają na
 dysku po zatrzymaniu kontenerów.
-Kryzysowe narzędzia lokalne oraz graf encji są dostępne w Crisis Agencie przez
+kryzysowe narzędzia lokalne oraz graf encji są dostępne w Crisis Agencie przez
 orkiestrator; graf encji i kopie narzędzi są przechowywane oddzielnie od
 `radio.db`. Rysunkowy panel procedur jest dostępny pod `http://localhost:8765`.
 TTS jest domyślnie wyłączony, bo kontener nie ma wyjścia audio. Jeśli model/API

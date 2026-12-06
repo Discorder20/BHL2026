@@ -5,7 +5,6 @@ from difflib import SequenceMatcher
 
 from radio_tools.common import audited, tokens
 
-
 # Sphere Handbook: min. 15 l wody/os./dobę (pitna + gotowanie + higiena), 2100 kcal/os./dobę.
 SURVIVAL_DRINKING_L = 3.0
 BASIC_WATER_L = 15.0

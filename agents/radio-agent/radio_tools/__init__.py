@@ -5,7 +5,15 @@ def get_tools() -> list:
     """Zwraca narzędzia agenta bez operacji usuwania danych lub zapisu notatek do radia."""
     from langchain_core.tools import tool
 
-    from radio_tools import blackbox, crisis_tools, files, graph, kb_rag, procedures, radio_db
+    from radio_tools import (
+        blackbox,
+        crisis_tools,
+        files,
+        graph,
+        kb_rag,
+        procedures,
+        radio_db,
+    )
 
     restricted = {"add_note", "merge_entities", "restore_backup"}
     fns = [

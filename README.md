@@ -2,6 +2,8 @@
 
 Aplikacja desktopowa w **Electronie** stylizowana na klasyczne retro radio, łącząca nagrywanie i transkrypcję głosu (**Google Cloud Speech-to-Text**), lokalnego autonomicznego **agenta bezpieczeństwa (Ollama `gemma4:e2b`)**, archiwizator **snapshotów offline (HTML + CSS + JS)** uruchamiany po powrocie Wi-Fi, **powiadomienia alarmowe przez Bluetooth (BLE) bez internetu** na telefon Android oraz integrację **ACP / MCP dla IDE JetBrains**.
 
+> **Uwaga dot. modelu Speech-to-Text (Whisper):** Docelowo aplikacja będzie działała w pełni lokalnie i offline na open-source'owym modelu **Whisper** do rozpoznawania mowy. Ze względu na trudności z połączeniem internetowym nie mogliśmy pobrać wag modelu Whisper, dlatego obecna wersja aplikacji bazuje na **Google Cloud Speech-to-Text**.
+
 ---
 
 ## Główne funkcje
@@ -54,7 +56,7 @@ radio/
 | **Node.js + npm** | Node.js 18+ (testowane na Node 22) |
 | **Python** | Python 3.11 – 3.13 |
 | **FFmpeg** | Dostępny w zmiennej `PATH` (`ffmpeg -version`) |
-| **Ollama** | Zainstalowany i uruchomiony serwer Ollama + pobrany model `gemma4:e2b` |
+| **Ollama** | Zainstalowany i uruchomiony serwer Ollama (**wymagane uruchomienie przez `ollama serve`**) + pobrany model `gemma4:e2b` |
 | **Google Cloud** | Plik klucza konta serwisowego `key.json` z włączonym **Cloud Speech-to-Text API** |
 | **Android Studio** *(opcjonalnie)* | Do zbudowania i wgrania aplikacji `android_app/` na fizyczny telefon Android (min. Android 8.0 / API 26, JDK 17) |
 
@@ -102,9 +104,13 @@ Plik `key.json` znajduje się w `.gitignore` i nie jest przechowywany w repozyto
    <folder_projektu>\key.json
    ```
 
-### 6. Zainstaluj i pobierz model w Ollama
-1. Zainstaluj [Ollama](https://ollama.com/download) i upewnij się, że serwer działa w tle (`http://127.0.0.1:11434`).
-2. Pobierz model używany przez agenta:
+### 6. Zainstaluj, uruchom (`ollama serve`) i pobierz model w Ollama
+1. Zainstaluj [Ollama](https://ollama.com/download).
+2. **Uruchom serwer Ollama** w osobnym oknie terminala (musi być stale włączony podczas działania aplikacji, nasłuchuje na `http://127.0.0.1:11434`):
+   ```powershell
+   ollama serve
+   ```
+3. W drugim terminalu pobierz model używany przez agenta:
    ```powershell
    ollama pull gemma4:e2b
    ```
@@ -121,7 +127,13 @@ Oba polecenia powinny zwrócić `"ok": true`.
 
 ## Uruchomienie aplikacji desktopowej (Electron)
 
+Przed startem aplikacji upewnij się, że serwer Ollama jest włączony (w osobnym terminalu uruchom `ollama serve`):
+
 ```powershell
+# Terminal 1 — serwer lokalnego modelu AI
+ollama serve
+
+# Terminal 2 — aplikacja retro radia Electron
 npm start
 ```
 
@@ -208,6 +220,6 @@ python security_agent/bluetooth_bridge.py --test-push
 ## Rozwiązywanie problemów
 
 - **Electron nie znajduje Pythona / pakietu `google-cloud-speech`:** ustaw zmienną środowiskową `PYTHON_PATH` wskazującą dokładny plik `python.exe` (np. `$env:PYTHON_PATH = "C:\sciezka\do\.venv\Scripts\python.exe"`) przed uruchomieniem `npm start`.
-- **Status `AGENT: OFFLINE`:** upewnij się, że Ollama działa i model został pobrany (`ollama list` powinno pokazać `gemma4:e2b`).
+- **Status `AGENT: OFFLINE`:** upewnij się, że serwer Ollama został włączony poleceniem `ollama serve` oraz że model jest pobrany (`ollama list` powinno pokazać `gemma4:e2b`).
 - **Status `BT: OFF`:** włącz Bluetooth w ustawieniach Windows — serwer BLE GATT uruchomi się automatycznie w ciągu kilku sekund bez restartu aplikacji.
 - **Brak reakcji snapshotów przy uruchomieniu z włączonym Wi-Fi:** to zamierzone działanie — wyzwalacz uruchamia pobieranie dopiero po zaniku i powrocie Wi-Fi (`OFF → ON`). Do ręcznego testu użyj przycisku **▶ Pobierz teraz**.

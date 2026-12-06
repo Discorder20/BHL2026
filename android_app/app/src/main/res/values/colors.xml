@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wood_bg">#1A110B</color>
+    <color name="panel_bg">#251810</color>
+    <color name="panel_dark">#130C08</color>
+    <color name="brass_border">#7A5D32</color>
+    <color name="brass_light">#E5CA87</color>
+    <color name="brass_muted">#C9AF80</color>
+    <color name="text_cream">#F4E4C6</color>
+    <color name="text_subtle">#9E8764</color>
+    <color name="amber_glow">#FFAE34</color>
+    <color name="amber_soft">#FFD480</color>
+    <color name="emerald_on">#42E884</color>
+    <color name="ruby_on">#FF3B28</color>
+    <color name="ruby_text">#FF968B</color>
+    <color name="btn_ivory">#E4CFA7</color>
+    <color name="btn_ivory_text">#221309</color>
+</resources>

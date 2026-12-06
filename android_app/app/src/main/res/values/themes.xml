@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DioraAlerts" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/brass_light</item>
+        <item name="colorOnPrimary">@color/btn_ivory_text</item>
+        <item name="android:windowBackground">@color/wood_bg</item>
+        <item name="android:statusBarColor">@color/wood_bg</item>
+        <item name="android:navigationBarColor">@color/wood_bg</item>
+    </style>
+</resources>

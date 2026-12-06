@@ -323,18 +323,6 @@ export default function HomePage() {
                 </ThreadProvider>
               </div>
             </section>
-
-            <section
-              className="agent-home-procedure-panel"
-              aria-label="Pierwsza pomoc"
-            >
-              <h2>Pierwsza pomoc</h2>
-              <iframe
-                className="agent-home-procedure-frame"
-                src="http://127.0.0.1:8765"
-                title="Interaktywny panel pierwszej pomocy"
-              />
-            </section>
           </div>
 
           <section

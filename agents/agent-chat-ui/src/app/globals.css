@@ -970,6 +970,7 @@ body {
 }
 
 .radio-chat-message {
+  min-width: 0;
   max-width: 92%;
   align-self: flex-start;
   border: 1px solid rgb(255 255 255 / 0.08);
@@ -980,6 +981,11 @@ body {
   font-size: 0.78rem;
   line-height: 1.6;
   overflow-wrap: anywhere;
+}
+
+.radio-chat-message .markdown-content img {
+  max-height: 180px;
+  object-fit: contain;
 }
 
 .radio-chat-message.from-user {
@@ -1383,7 +1389,7 @@ body {
   grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.85fr);
   grid-template-areas:
     "chat ui"
-    "procedure radio";
+    "chat radio";
   align-items: start;
   gap: 20px;
 }
@@ -1403,32 +1409,6 @@ body {
 
 .agent-home-chat {
   grid-area: chat;
-}
-
-.agent-home-procedure-panel {
-  grid-area: procedure;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid #e4e0d6;
-  border-radius: 8px;
-  background: #fbf9f4;
-  padding: 14px;
-}
-
-.agent-home-procedure-panel h2 {
-  margin: 0 0 10px;
-  color: #252820;
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.agent-home-procedure-frame {
-  display: block;
-  width: 100%;
-  height: 680px;
-  border: 0;
-  border-radius: 6px;
-  background: #101214;
 }
 
 .agent-home-eyebrow {
@@ -1748,7 +1728,6 @@ body {
     grid-template-areas:
       "ui"
       "chat"
-      "procedure"
       "radio";
   }
 

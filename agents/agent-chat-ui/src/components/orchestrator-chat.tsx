@@ -143,6 +143,7 @@ export function OrchestratorChat({
   const [threadId, setThreadId] = useQueryState("threadId");
   const [draft, setDraft] = useState("");
   const messagesRef = useRef<HTMLDivElement>(null);
+  const pendingProcedureNavigation = useRef<string | null>(null);
   const errorMessage =
     stream.error == null
       ? ""
@@ -162,11 +163,16 @@ export function OrchestratorChat({
       const normalized = text.trim();
       if (!normalized || stream.isLoading) return false;
 
+      const requestId = uuidv4();
       const humanMessage: Message = {
-        id: uuidv4(),
+        id: requestId,
         type: "human",
         content: normalized,
       };
+      pendingProcedureNavigation.current =
+        /\b(?:rko|resu\w*|pierwsza pomoc|pierwszej pomocy)\b/i.test(normalized)
+          ? requestId
+          : null;
       const messages = ensureToolCallsHaveResponses(stream.messages);
       stream.submit(
         { messages: [...messages, humanMessage] },
@@ -200,6 +206,29 @@ export function OrchestratorChat({
     const pane = messagesRef.current;
     if (pane) pane.scrollTo({ top: pane.scrollHeight, behavior: "smooth" });
   }, [stream.messages, stream.isLoading]);
+
+  useEffect(() => {
+    const requestId = pendingProcedureNavigation.current;
+    if (!requestId || stream.isLoading) return;
+
+    const requestIndex = stream.messages.findIndex(
+      (message) => message.id === requestId,
+    );
+    if (requestIndex < 0) return;
+
+    const hasResponse = stream.messages
+      .slice(requestIndex + 1)
+      .some(
+        (message) =>
+          message.type !== "human" &&
+          message.type !== "tool" &&
+          messageText(message.content).trim().length > 0,
+      );
+    if (!hasResponse) return;
+
+    pendingProcedureNavigation.current = null;
+    window.location.assign("http://127.0.0.1:8765/");
+  }, [stream.isLoading, stream.messages]);
 
   useEffect(() => {
     onLoadingChange?.(stream.isLoading);
